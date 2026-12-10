@@ -188,6 +188,61 @@
       text-transform: uppercase;
     }
 
+    .header-controls {
+      display: flex;
+      align-items: center;
+      gap: 0.625rem;
+    }
+
+    .sound-toggle-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      min-block-size: 2.35rem;
+      padding-block: 0.4rem;
+      padding-inline: 0.85rem;
+      border-radius: 999px;
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-panel);
+      color: var(--text-muted);
+      font-family: var(--font-sans);
+      font-size: 0.82rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: border-color 140ms ease, color 140ms ease, background-color 140ms ease, box-shadow 140ms ease;
+    }
+
+    .sound-toggle-btn:hover {
+      border-color: var(--accent-gold);
+      color: var(--text-primary);
+    }
+
+    .sound-toggle-btn[aria-pressed="true"] {
+      border-color: var(--accent-gold);
+      background: color-mix(in oklch, var(--accent-gold) 18%, var(--bg-panel));
+      color: var(--accent-gold);
+      box-shadow: 0 0 0 1px color-mix(in oklch, var(--accent-gold) 35%, transparent);
+    }
+
+    .sound-toggle-btn:focus-visible {
+      outline: 2px solid var(--accent-gold);
+      outline-offset: 2px;
+    }
+
+    .sound-toggle-icon {
+      flex-shrink: 0;
+    }
+
+    .sound-toggle-btn[aria-pressed="false"] .sound-icon-on {
+      display: none;
+    }
+
+    .sound-toggle-btn[aria-pressed="true"] .sound-icon-muted {
+      display: none;
+    }
+
     /* === Entry Screen (Intrinsic Wrapping Sidebar) === */
     .entry-grid {
       display: flex;
@@ -1726,7 +1781,24 @@
         <h1 class="brand-title">Planning Battle</h1>
         <p class="brand-subtitle">Arcade Estimation Arena</p>
       </div>
-      <div id="header-status"></div>
+      <div id="header-status" class="header-controls">
+        <button
+          type="button"
+          id="sound-toggle-btn"
+          class="sound-toggle-btn"
+          aria-pressed="false"
+          aria-label="Toggle arcade sound effects"
+        >
+          <svg class="sound-toggle-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <line class="sound-icon-muted" x1="23" y1="9" x2="17" y2="15"></line>
+            <line class="sound-icon-muted" x1="17" y1="9" x2="23" y2="15"></line>
+            <path class="sound-icon-on" d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+            <path class="sound-icon-on" d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+          </svg>
+          <span id="sound-toggle-label">Sound: Off</span>
+        </button>
+      </div>
     </header>
 
     <main id="app-root">
@@ -2747,6 +2819,84 @@
         };
       }
 
+      function detectLocalVoteRecorded(prevState, nextState, myUserId) {
+        if (!prevState || !nextState || !myUserId || nextState.revealed) {
+          return false;
+        }
+        const prevUsers = Array.isArray(prevState.users) ? prevState.users : [];
+        const nextUsers = Array.isArray(nextState.users) ? nextState.users : [];
+        const prevMe = prevUsers.find(function (u) { return u && u.id === myUserId; });
+        const nextMe = nextUsers.find(function (u) { return u && u.id === myUserId; });
+        const prevVoted = Boolean(prevMe && prevMe.hasVoted);
+        const nextVoted = Boolean(nextMe && nextMe.hasVoted);
+        return !prevVoted && nextVoted;
+      }
+
+      function planClashAudioCues(plan) {
+        if (!plan || !plan.beats || !plan.tier) {
+          return [];
+        }
+        const cues = [];
+        if (typeof plan.beats.strike === 'number') {
+          cues.push({
+            cue: 'hit-impact',
+            delayMs: plan.beats.strike,
+            intensity: plan.tier
+          });
+        }
+        if (plan.tier === 'counter' && typeof plan.beats.finish === 'number') {
+          cues.push({
+            cue: 'hit-impact',
+            delayMs: plan.beats.finish,
+            intensity: 'counter'
+          });
+        } else if (plan.tier === 'critical' && typeof plan.beats.finish === 'number') {
+          cues.push({
+            cue: 'ko-echo',
+            delayMs: plan.beats.finish,
+            intensity: 'critical'
+          });
+        }
+        return cues;
+      }
+
+      function resolveRoomShortcut(eventInfo, context) {
+        const none = { action: 'none', preventDefault: false };
+        if (!eventInfo || !context) {
+          return none;
+        }
+        if (eventInfo.ctrlKey || eventInfo.altKey || eventInfo.metaKey || eventInfo.repeat) {
+          return none;
+        }
+        if (eventInfo.isEditableTarget) {
+          return none;
+        }
+        if (context.view !== 'room' || context.isSpectator) {
+          return none;
+        }
+
+        const key = typeof eventInfo.key === 'string' ? eventInfo.key : '';
+        if (key === ' ' || key === 'Spacebar') {
+          if (context.clashPhase === 'playing') {
+            return { action: 'skip-clash', preventDefault: true };
+          }
+          return none;
+        }
+
+        if (/^[1-9]$/.test(key)) {
+          if (!context.isConnected || context.isRevealed) {
+            return none;
+          }
+          const cards = Array.isArray(context.deckCards) ? context.deckCards : [];
+          const idx = Number(key) - 1;
+          if (idx >= 0 && idx < cards.length) {
+            return { action: 'vote', cardValue: cards[idx], preventDefault: true };
+          }
+        }
+
+        return none;
+      }
+
       const PlanningBattleCore = {
         WS_ENDPOINT: WS_ENDPOINT,
         MAX_DISPLAY_NAME_LENGTH: MAX_DISPLAY_NAME_LENGTH,
@@ -2788,7 +2938,10 @@
         formatStatistic: formatStatistic,
         computeScorecardSummary: computeScorecardSummary,
         hasAnyVotes: hasAnyVotes,
-        canRevealRound: canRevealRound
+        canRevealRound: canRevealRound,
+        detectLocalVoteRecorded: detectLocalVoteRecorded,
+        planClashAudioCues: planClashAudioCues,
+        resolveRoomShortcut: resolveRoomShortcut
       };
 
       global.PlanningBattleCore = PlanningBattleCore;
@@ -2824,6 +2977,7 @@
         resetCalloutTimer: null,
         lastRevealed: null,
         prefersReducedMotion: false,
+        soundEnabled: false,
         clash: {
           phase: 'idle',
           snapshot: null,
@@ -2843,6 +2997,8 @@
       };
 
       const el = {
+        soundToggleBtn: document.getElementById('sound-toggle-btn'),
+        soundToggleLabel: document.getElementById('sound-toggle-label'),
         entryView: document.getElementById('entry-view'),
         roomView: document.getElementById('room-view'),
         fighterGrid: document.getElementById('fighter-grid'),
@@ -3069,6 +3225,245 @@
         return state.selectedRole === SPECTATOR_CODE;
       }
 
+      function createSoundEngine(globalObj) {
+        let ctx = null;
+        let enabled = false;
+        const activeNodes = new Set();
+        const playedCues = [];
+
+        function getAudioContextCtor() {
+          if (!globalObj) {
+            return null;
+          }
+          return globalObj.AudioContext || globalObj.webkitAudioContext || null;
+        }
+
+        function ensureContext() {
+          if (ctx) {
+            if (ctx.state === 'suspended' && typeof ctx.resume === 'function') {
+              try {
+                const res = ctx.resume();
+                if (res && typeof res.catch === 'function') {
+                  res.catch(function () {});
+                }
+              } catch (_) {}
+            }
+            return ctx;
+          }
+          const Ctor = getAudioContextCtor();
+          if (!Ctor) {
+            return null;
+          }
+          try {
+            ctx = new Ctor();
+            if (ctx && ctx.state === 'suspended' && typeof ctx.resume === 'function') {
+              const res = ctx.resume();
+              if (res && typeof res.catch === 'function') {
+                res.catch(function () {});
+              }
+            }
+          } catch (_) {
+            ctx = null;
+          }
+          return ctx;
+        }
+
+        function stopActive() {
+          activeNodes.forEach(function (node) {
+            try {
+              if (typeof node.stop === 'function') {
+                node.stop();
+              }
+            } catch (_) {}
+            try {
+              if (typeof node.disconnect === 'function') {
+                node.disconnect();
+              }
+            } catch (_) {}
+          });
+          activeNodes.clear();
+        }
+
+        function scheduleTone(opts) {
+          if (!ctx || typeof ctx.createOscillator !== 'function' || typeof ctx.createGain !== 'function') {
+            return;
+          }
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          const startAt = opts.startAt;
+          const endAt = startAt + opts.duration;
+          const startFreq = opts.startFreq;
+          const endFreq = typeof opts.endFreq === 'number' ? opts.endFreq : startFreq;
+          const peakGain = typeof opts.gain === 'number' ? opts.gain : 0.1;
+
+          osc.type = opts.type || 'triangle';
+          if (osc.frequency && typeof osc.frequency.setValueAtTime === 'function') {
+            osc.frequency.setValueAtTime(startFreq, startAt);
+            if (endFreq !== startFreq && typeof osc.frequency.exponentialRampToValueAtTime === 'function') {
+              osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), endAt);
+            }
+          }
+
+          if (gain.gain && typeof gain.gain.setValueAtTime === 'function') {
+            gain.gain.setValueAtTime(0.0001, startAt);
+            if (typeof gain.gain.linearRampToValueAtTime === 'function') {
+              gain.gain.linearRampToValueAtTime(peakGain, startAt + Math.min(0.012, opts.duration * 0.25));
+            }
+            if (typeof gain.gain.exponentialRampToValueAtTime === 'function') {
+              gain.gain.exponentialRampToValueAtTime(0.0001, endAt);
+            }
+          }
+
+          if (typeof osc.connect === 'function') {
+            osc.connect(gain);
+          }
+          if (typeof gain.connect === 'function' && ctx.destination) {
+            gain.connect(ctx.destination);
+          }
+
+          activeNodes.add(osc);
+          osc.onended = function () {
+            activeNodes.delete(osc);
+            try {
+              if (typeof osc.disconnect === 'function') osc.disconnect();
+              if (typeof gain.disconnect === 'function') gain.disconnect();
+            } catch (_) {}
+          };
+
+          if (typeof osc.start === 'function') {
+            osc.start(startAt);
+          }
+          if (typeof osc.stop === 'function') {
+            osc.stop(endAt + 0.01);
+          }
+        }
+
+        function play(cue, options) {
+          if (!enabled) {
+            return false;
+          }
+          if (!ctx) {
+            return false;
+          }
+          const now = typeof ctx.currentTime === 'number' ? ctx.currentTime : 0;
+          const intensity = options && options.intensity ? options.intensity : 'normal';
+          playedCues.push({ cue: cue, intensity: intensity, at: Date.now() });
+
+          if (cue === 'cursor-blip') {
+            scheduleTone({ type: 'square', startFreq: 680, endFreq: 960, startAt: now, duration: 0.055, gain: 0.08 });
+            return true;
+          }
+
+          if (cue === 'ready-chime') {
+            scheduleTone({ type: 'triangle', startFreq: 523.25, endFreq: 523.25, startAt: now, duration: 0.09, gain: 0.11 });
+            scheduleTone({ type: 'triangle', startFreq: 783.99, endFreq: 783.99, startAt: now + 0.085, duration: 0.15, gain: 0.12 });
+            return true;
+          }
+
+          if (cue === 'hit-impact') {
+            const isCritical = intensity === 'critical';
+            const isCounter = intensity === 'counter';
+            const baseStart = isCritical ? 300 : (isCounter ? 240 : 200);
+            const baseEnd = isCritical ? 42 : (isCounter ? 55 : 68);
+            const bodyDuration = isCritical ? 0.16 : (isCounter ? 0.12 : 0.09);
+            const peak = isCritical ? 0.16 : (isCounter ? 0.13 : 0.1);
+            scheduleTone({ type: 'sawtooth', startFreq: baseStart, endFreq: baseEnd, startAt: now, duration: bodyDuration, gain: peak });
+            scheduleTone({ type: 'square', startFreq: 520, endFreq: 160, startAt: now, duration: 0.045, gain: peak * 0.65 });
+            return true;
+          }
+
+          if (cue === 'ko-echo') {
+            const echoes = [
+              { offset: 0, gain: 0.15, startFreq: 230, endFreq: 52, duration: 0.14 },
+              { offset: 0.13, gain: 0.09, startFreq: 210, endFreq: 48, duration: 0.13 },
+              { offset: 0.26, gain: 0.05, startFreq: 190, endFreq: 45, duration: 0.12 },
+              { offset: 0.39, gain: 0.025, startFreq: 170, endFreq: 42, duration: 0.11 }
+            ];
+            echoes.forEach(function (tap) {
+              scheduleTone({
+                type: 'sawtooth',
+                startFreq: tap.startFreq,
+                endFreq: tap.endFreq,
+                startAt: now + tap.offset,
+                duration: tap.duration,
+                gain: tap.gain
+              });
+            });
+            return true;
+          }
+
+          if (cue === 'consensus-fanfare') {
+            const notes = [523.25, 659.25, 783.99, 1046.5];
+            notes.forEach(function (freq, index) {
+              scheduleTone({
+                type: 'triangle',
+                startFreq: freq,
+                endFreq: freq,
+                startAt: now + index * 0.085,
+                duration: index === notes.length - 1 ? 0.28 : 0.095,
+                gain: 0.12
+              });
+            });
+            return true;
+          }
+
+          return false;
+        }
+
+        return {
+          enable: function () {
+            enabled = true;
+            ensureContext();
+          },
+          disable: function () {
+            enabled = false;
+            stopActive();
+          },
+          isEnabled: function () {
+            return enabled;
+          },
+          hasContext: function () {
+            return ctx !== null;
+          },
+          play: play,
+          stopActive: stopActive,
+          getPlayedCues: function () {
+            return playedCues.slice();
+          },
+          clearPlayedCues: function () {
+            playedCues.length = 0;
+          }
+        };
+      }
+
+      const soundEngine = createSoundEngine(global);
+      global.PlanningBattleAudio = {
+        isEnabled: soundEngine.isEnabled,
+        hasContext: soundEngine.hasContext,
+        getPlayedCues: soundEngine.getPlayedCues,
+        clearPlayedCues: soundEngine.clearPlayedCues
+      };
+
+      function renderSoundToggle() {
+        if (!el.soundToggleBtn || !el.soundToggleLabel) {
+          return;
+        }
+        const isOn = Boolean(state.soundEnabled);
+        el.soundToggleBtn.setAttribute('aria-pressed', String(isOn));
+        el.soundToggleLabel.textContent = isOn ? 'Sound: On' : 'Sound: Off';
+      }
+
+      function toggleSound() {
+        if (state.soundEnabled) {
+          state.soundEnabled = false;
+          soundEngine.disable();
+        } else {
+          state.soundEnabled = true;
+          soundEngine.enable();
+        }
+        renderSoundToggle();
+      }
+
       function sendVote(cardValue) {
         if (!state.socket || state.connectionStatus !== 'connected') {
           return;
@@ -3085,6 +3480,7 @@
         }
         state.localSelectedVote = value;
         state.socket.send(JSON.stringify({ type: 'vote', value: value }));
+        soundEngine.play('cursor-blip');
         renderRoom();
       }
 
@@ -3292,6 +3688,7 @@
 
       function cancelClash() {
         clearClashTimers();
+        soundEngine.stopActive();
         state.clash.runId += 1;
         state.clash.phase = 'idle';
         state.clash.snapshot = null;
@@ -3457,6 +3854,7 @@
         if (state.clash.phase !== 'playing') {
           return;
         }
+        soundEngine.stopActive();
         settleClashFromSnapshot();
       }
 
@@ -3532,6 +3930,15 @@
           }
           el.clashStage.dataset.beat = 'finish';
         }, plan.beats.finish);
+
+        planClashAudioCues(plan).forEach(function (audioCue) {
+          scheduleClashStep(function () {
+            if (state.clash.phase !== 'playing' || state.clash.runId !== runId) {
+              return;
+            }
+            soundEngine.play(audioCue.cue, { intensity: audioCue.intensity });
+          }, audioCue.delayMs);
+        });
 
         scheduleClashStep(function () {
           if (state.clash.phase !== 'playing' || state.clash.runId !== runId) {
@@ -3896,8 +4303,9 @@
           }
 
           if (msg.type === 'state') {
+            const prevSnapshot = state.connectionPrevState;
             const transition = evaluateRoundTransition(
-              state.connectionPrevState,
+              prevSnapshot,
               msg,
               state.comboCount,
               state.lastRevealedClassification
@@ -3906,12 +4314,19 @@
             state.comboCount = transition.combo.count;
             state.lastRevealedClassification = transition.lastRevealedClassification;
 
+            if (detectLocalVoteRecorded(prevSnapshot, msg, state.myUserId)) {
+              soundEngine.play('ready-chime');
+            }
+
             if (transition.triggerReveal) {
               clearResetCalloutTimer();
               state.activeResetCallout = null;
               state.activeRevealCallout = transition.classification.revealCallout;
               state.activeRevealOutcome = transition.classification.outcome;
               state.activeSpecialReactions = transition.classification.specialReactions.slice();
+              if (transition.classification && transition.classification.outcome === 'consensus') {
+                soundEngine.play('consensus-fanfare');
+              }
             } else if (transition.triggerReset) {
               clearResetCalloutTimer();
               state.activeRevealCallout = null;
@@ -4020,8 +4435,61 @@
       }
 
       function init() {
+        renderSoundToggle();
         renderFighterSelection();
         updateCharCount();
+
+        if (el.soundToggleBtn) {
+          el.soundToggleBtn.addEventListener('click', function () {
+            toggleSound();
+          });
+        }
+
+        document.addEventListener('keydown', function (event) {
+          const target = event.target;
+          const tagName = target && target.tagName ? target.tagName.toUpperCase() : '';
+          const isEditableTarget = Boolean(
+            target && (
+              tagName === 'INPUT' ||
+              tagName === 'TEXTAREA' ||
+              tagName === 'SELECT' ||
+              target.isContentEditable
+            )
+          );
+          const deckCards = state.roomState
+            ? parseDeckStage(state.roomState.deck).cards
+            : [];
+          const isRevealed = Boolean(state.roomState && state.roomState.revealed && state.roomState.votes !== null);
+          const result = resolveRoomShortcut(
+            {
+              key: event.key,
+              ctrlKey: Boolean(event.ctrlKey),
+              altKey: Boolean(event.altKey),
+              metaKey: Boolean(event.metaKey),
+              repeat: Boolean(event.repeat),
+              isEditableTarget: isEditableTarget
+            },
+            {
+              view: state.view,
+              isConnected: state.connectionStatus === 'connected',
+              isSpectator: isLocalSpectator(),
+              isRevealed: isRevealed,
+              clashPhase: state.clash.phase,
+              deckCards: deckCards
+            }
+          );
+          if (result.action === 'vote') {
+            if (result.preventDefault) {
+              event.preventDefault();
+            }
+            sendVote(result.cardValue);
+          } else if (result.action === 'skip-clash') {
+            if (result.preventDefault) {
+              event.preventDefault();
+            }
+            skipClash();
+          }
+        });
 
         el.spectatorBtn.addEventListener('click', function () {
           state.selectedRole = SPECTATOR_CODE;

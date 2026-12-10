@@ -2079,3 +2079,441 @@ test('5.2 live backend 3-tab E2E: local Skip Fight in one tab while another keep
     await rmTab.close().catch(() => {});
   }
 });
+
+const STUB_AUDIO_INIT = `
+(() => {
+  window.__AUDIO_STUB__ = {
+    createdCount: 0,
+    resumeCount: 0,
+    oscillatorCount: 0,
+    stoppedCount: 0
+  };
+  window.AudioContext = class StubAudioContext {
+    constructor() {
+      window.__AUDIO_STUB__.createdCount += 1;
+      this.state = 'running';
+      this.currentTime = 0;
+      this.destination = {};
+    }
+    resume() {
+      window.__AUDIO_STUB__.resumeCount += 1;
+      this.state = 'running';
+      return Promise.resolve();
+    }
+    createOscillator() {
+      window.__AUDIO_STUB__.oscillatorCount += 1;
+      return {
+        type: 'sine',
+        frequency: {
+          setValueAtTime() {},
+          exponentialRampToValueAtTime() {}
+        },
+        connect() {},
+        disconnect() {},
+        start() {},
+        stop() {
+          window.__AUDIO_STUB__.stoppedCount += 1;
+        }
+      };
+    }
+    createGain() {
+      return {
+        gain: {
+          setValueAtTime() {},
+          linearRampToValueAtTime() {},
+          exponentialRampToValueAtTime() {}
+        },
+        connect() {},
+        disconnect() {}
+      };
+    }
+  };
+})();
+`;
+
+test('4.1 arcade sound toggle, lazy AudioContext, cues (cursor-blip, ready-chime, hit-impact, ko-echo, consensus-fanfare), Reset cancellation, and keyboard shortcuts', async () => {
+  const page = await openTab(chrome.debugPort);
+  try {
+    await page.navigate(baseUrl, STUB_AUDIO_INIT + '\n' + MOCK_WS_INIT_SCRIPT);
+
+    // AC01: Default muted on load, AudioContext not created yet
+    const initial = await page.eval(`({
+      ariaPressed: document.getElementById('sound-toggle-btn').getAttribute('aria-pressed'),
+      label: document.getElementById('sound-toggle-label').textContent,
+      ctxCreated: window.__AUDIO_STUB__.createdCount,
+      oscCount: window.__AUDIO_STUB__.oscillatorCount
+    })`);
+    assert.equal(initial.ariaPressed, 'false');
+    assert.equal(initial.label, 'Sound: Off');
+    assert.equal(initial.ctxCreated, 0);
+    assert.equal(initial.oscCount, 0);
+
+    // Typing digits in display name field casts no vote and starts no audio
+    await page.eval(`(() => {
+      const input = document.getElementById('display-name-input');
+      input.focus();
+      input.dispatchEvent(new KeyboardEvent('keydown', { key: '3', bubbles: true, cancelable: true }));
+      input.value = 'Fighter3';
+      document.getElementById('entry-form').dispatchEvent(new Event('submit', { cancelable: true }));
+      const ws = window.__mockSockets[0];
+      ws.emitMessage({ type: 'welcome', userId: 'u-1' });
+      ws.emitMessage({
+        type: 'state',
+        deck: 'fib:dojo',
+        hostId: 'u-1',
+        revealed: false,
+        votes: null,
+        users: [
+          { id: 'u-1', name: '01|Fighter3', hasVoted: false },
+          { id: 'u-2', name: '02|Rival', hasVoted: false }
+        ]
+      });
+    })()`);
+
+    // While muted, voting produces zero sound cues and still zero AudioContext instances
+    await page.eval(`document.querySelector('#voting-deck [data-card="3"]').click()`);
+    const whileMuted = await page.eval(`({
+      ctxCreated: window.__AUDIO_STUB__.createdCount,
+      cues: window.PlanningBattleAudio.getPlayedCues().length
+    })`);
+    assert.equal(whileMuted.ctxCreated, 0);
+    assert.equal(whileMuted.cues, 0);
+
+    // AC02: Turn sound ON via header toggle -> creates AudioContext inside click gesture
+    await page.eval(`document.getElementById('sound-toggle-btn').click()`);
+    const enabledState = await page.eval(`({
+      ariaPressed: document.getElementById('sound-toggle-btn').getAttribute('aria-pressed'),
+      label: document.getElementById('sound-toggle-label').textContent,
+      ctxCreated: window.__AUDIO_STUB__.createdCount
+    })`);
+    assert.equal(enabledState.ariaPressed, 'true');
+    assert.equal(enabledState.label, 'Sound: On');
+    assert.equal(enabledState.ctxCreated, 1);
+
+    // AC05 & AC10: Press number key '5' on Fibonacci deck -> votes '5' and plays cursor-blip
+    await page.eval(`(() => {
+      document.body.focus();
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: '5', bubbles: true, cancelable: true }));
+    })()`);
+    const afterKeyVote = await page.eval(`(() => {
+      const ws = window.__mockSockets[0];
+      const lastSent = ws.sent[ws.sent.length - 1];
+      return {
+        lastSent,
+        cues: window.PlanningBattleAudio.getPlayedCues().map(c => c.cue)
+      };
+    })()`);
+    assert.deepEqual(afterKeyVote.lastSent, { type: 'vote', value: '5' });
+    assert.deepEqual(afterKeyVote.cues, ['cursor-blip']);
+
+    // AC06: State snapshot transitions u-1 hasVoted false->true -> ready-chime plays ONCE
+    // Repeated state snapshot (another user joins) -> ready-chime does NOT replay
+    await page.eval(`(() => {
+      const ws = window.__mockSockets[0];
+      ws.emitMessage({
+        type: 'state',
+        deck: 'fib:dojo',
+        hostId: 'u-1',
+        revealed: false,
+        votes: null,
+        users: [
+          { id: 'u-1', name: '01|Fighter3', hasVoted: true },
+          { id: 'u-2', name: '02|Rival', hasVoted: false }
+        ]
+      });
+      ws.emitMessage({
+        type: 'state',
+        deck: 'fib:dojo',
+        hostId: 'u-1',
+        revealed: false,
+        votes: null,
+        users: [
+          { id: 'u-1', name: '01|Fighter3', hasVoted: true },
+          { id: 'u-2', name: '02|Rival', hasVoted: true }
+        ]
+      });
+    })()`);
+    const afterReady = await page.eval(`window.PlanningBattleAudio.getPlayedCues().map(c => c.cue)`);
+    assert.deepEqual(afterReady, ['cursor-blip', 'ready-chime']);
+
+    // AC09: Consensus reveal plays consensus-fanfare once; repeated revealed snapshot does not replay
+    await page.eval(`(() => {
+      window.PlanningBattleAudio.clearPlayedCues();
+      const ws = window.__mockSockets[0];
+      ws.emitMessage({
+        type: 'state',
+        deck: 'fib:dojo',
+        hostId: 'u-1',
+        revealed: true,
+        votes: { 'u-1': '5', 'u-2': '5' },
+        users: [
+          { id: 'u-1', name: '01|Fighter3', hasVoted: true },
+          { id: 'u-2', name: '02|Rival', hasVoted: true }
+        ]
+      });
+      ws.emitMessage({
+        type: 'state',
+        deck: 'fib:dojo',
+        hostId: 'u-1',
+        revealed: true,
+        votes: { 'u-1': '5', 'u-2': '5' },
+        users: [
+          { id: 'u-1', name: '01|Fighter3', hasVoted: true },
+          { id: 'u-2', name: '02|Rival', hasVoted: true },
+          { id: 'u-3', name: '03|Late', hasVoted: false }
+        ]
+      });
+    })()`);
+    const afterConsensus = await page.eval(`window.PlanningBattleAudio.getPlayedCues().map(c => c.cue)`);
+    assert.deepEqual(afterConsensus, ['consensus-fanfare']);
+
+    // AC12: Number key after reveal does nothing
+    const sentBeforePostRevealKey = await page.eval(`window.__mockSockets[0].sent.length`);
+    await page.eval(`document.dispatchEvent(new KeyboardEvent('keydown', { key: '2', bubbles: true, cancelable: true }))`);
+    const sentAfterPostRevealKey = await page.eval(`window.__mockSockets[0].sent.length`);
+    assert.equal(sentAfterPostRevealKey, sentBeforePostRevealKey);
+
+    // Reset to unrevealed, then trigger Critical Gap clash -> verify hit-impact and ko-echo (AC07 & AC08)
+    await page.eval(`(() => {
+      window.PlanningBattleAudio.clearPlayedCues();
+      const ws = window.__mockSockets[0];
+      ws.emitMessage({
+        type: 'state',
+        deck: 'fib:dojo',
+        hostId: 'u-1',
+        revealed: false,
+        votes: null,
+        users: [
+          { id: 'u-1', name: '01|Fighter3', hasVoted: false },
+          { id: 'u-2', name: '02|Rival', hasVoted: false }
+        ]
+      });
+      ws.emitMessage({
+        type: 'state',
+        deck: 'fib:dojo',
+        hostId: 'u-1',
+        revealed: true,
+        votes: { 'u-1': '1', 'u-2': '21' },
+        users: [
+          { id: 'u-1', name: '01|Fighter3', hasVoted: true },
+          { id: 'u-2', name: '02|Rival', hasVoted: true }
+        ]
+      });
+    })()`);
+    await page.waitFor(() => page.eval(`!document.getElementById('scorecard-panel').classList.contains('hidden')`), 5000);
+    const criticalCues = await page.eval(`window.PlanningBattleAudio.getPlayedCues().map(c => c.cue)`);
+    assert.deepEqual(criticalCues, ['hit-impact', 'ko-echo']);
+
+    // Reset during a clash cancels pending clash sounds
+    await page.eval(`(() => {
+      window.PlanningBattleAudio.clearPlayedCues();
+      const ws = window.__mockSockets[0];
+      ws.emitMessage({
+        type: 'state',
+        deck: 'fib:dojo',
+        hostId: 'u-1',
+        revealed: false,
+        votes: null,
+        users: [
+          { id: 'u-1', name: '01|Fighter3', hasVoted: false },
+          { id: 'u-2', name: '02|Rival', hasVoted: false }
+        ]
+      });
+      ws.emitMessage({
+        type: 'state',
+        deck: 'fib:dojo',
+        hostId: 'u-1',
+        revealed: true,
+        votes: { 'u-1': '1', 'u-2': '2' },
+        users: [
+          { id: 'u-1', name: '01|Fighter3', hasVoted: true },
+          { id: 'u-2', name: '02|Rival', hasVoted: true }
+        ]
+      });
+    })()`);
+    await page.waitFor(() => page.eval(`!document.getElementById('clash-stage').classList.contains('hidden')`));
+    await page.eval(`(() => {
+      const ws = window.__mockSockets[0];
+      ws.emitMessage({
+        type: 'state',
+        deck: 'fib:dojo',
+        hostId: 'u-1',
+        revealed: false,
+        votes: null,
+        users: [
+          { id: 'u-1', name: '01|Fighter3', hasVoted: false },
+          { id: 'u-2', name: '02|Rival', hasVoted: false }
+        ]
+      });
+    })()`);
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    const cuesAfterReset = await page.eval(`window.PlanningBattleAudio.getPlayedCues().map(c => c.cue)`);
+    assert.deepEqual(cuesAfterReset, []);
+
+    // AC14: Space bar during a clash ends clash immediately, shows scorecard, and cancels pending clash cues
+    await page.eval(`(() => {
+      window.PlanningBattleAudio.clearPlayedCues();
+      const ws = window.__mockSockets[0];
+      ws.emitMessage({
+        type: 'state',
+        deck: 'fib:dojo',
+        hostId: 'u-1',
+        revealed: true,
+        votes: { 'u-1': '1', 'u-2': '21' },
+        users: [
+          { id: 'u-1', name: '01|Fighter3', hasVoted: true },
+          { id: 'u-2', name: '02|Rival', hasVoted: true }
+        ]
+      });
+    })()`);
+    await page.waitFor(() => page.eval(`!document.getElementById('clash-stage').classList.contains('hidden')`));
+    const spaceResult = await page.eval(`(() => {
+      const ev = new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true });
+      document.dispatchEvent(ev);
+      return {
+        defaultPrevented: ev.defaultPrevented,
+        clashHidden: document.getElementById('clash-stage').classList.contains('hidden'),
+        scorecardVisible: !document.getElementById('scorecard-panel').classList.contains('hidden')
+      };
+    })()`);
+    assert.equal(spaceResult.defaultPrevented, true);
+    assert.equal(spaceResult.clashHidden, true);
+    assert.equal(spaceResult.scorecardVisible, true);
+
+    // AC11: T-shirt deck maps 1-7 and ignores 8 and 9
+    await page.eval(`(() => {
+      const ws = window.__mockSockets[0];
+      ws.emitMessage({
+        type: 'state',
+        deck: 'tshirt:dojo',
+        hostId: 'u-1',
+        revealed: false,
+        votes: null,
+        users: [{ id: 'u-1', name: '01|Fighter3', hasVoted: false }]
+      });
+    })()`);
+    const sentBeforeTshirt = await page.eval(`window.__mockSockets[0].sent.length`);
+    await page.eval(`(() => {
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: '8', bubbles: true, cancelable: true }));
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: '9', bubbles: true, cancelable: true }));
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: '2', bubbles: true, cancelable: true }));
+    })()`);
+    const tshirtVotes = await page.eval(`window.__mockSockets[0].sent.slice(${sentBeforeTshirt})`);
+    assert.deepEqual(tshirtVotes, [{ type: 'vote', value: 'S' }]);
+
+    // AC03: Turn sound OFF via header toggle -> no further sound cues play
+    await page.eval(`(() => {
+      window.PlanningBattleAudio.clearPlayedCues();
+      document.getElementById('sound-toggle-btn').click();
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: '3', bubbles: true, cancelable: true }));
+    })()`);
+    const afterMute = await page.eval(`({
+      ariaPressed: document.getElementById('sound-toggle-btn').getAttribute('aria-pressed'),
+      cues: window.PlanningBattleAudio.getPlayedCues().length
+    })`);
+    assert.equal(afterMute.ariaPressed, 'false');
+    assert.equal(afterMute.cues, 0);
+
+    // AC04: Refreshing browser returns sound to muted
+    await page.navigate(baseUrl, STUB_AUDIO_INIT + '\n' + MOCK_WS_INIT_SCRIPT);
+    const afterRefresh = await page.eval(`({
+      ariaPressed: document.getElementById('sound-toggle-btn').getAttribute('aria-pressed'),
+      ctxCreated: window.__AUDIO_STUB__.createdCount
+    })`);
+    assert.equal(afterRefresh.ariaPressed, 'false');
+    assert.equal(afterRefresh.ctxCreated, 0);
+
+    // AC13: Spectator ignores number keys and Space bar
+    await page.eval(`(() => {
+      document.getElementById('spectator-btn').click();
+      document.getElementById('display-name-input').value = 'Watcher';
+      document.getElementById('entry-form').dispatchEvent(new Event('submit', { cancelable: true }));
+      const ws = window.__mockSockets[0];
+      ws.emitMessage({ type: 'welcome', userId: 'u-spec' });
+      ws.emitMessage({
+        type: 'state',
+        deck: 'fib:dojo',
+        hostId: 'u-1',
+        revealed: false,
+        votes: null,
+        users: [
+          { id: 'u-1', name: '01|Host', hasVoted: false },
+          { id: 'u-spec', name: 'SP|Watcher', hasVoted: false }
+        ]
+      });
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: '1', bubbles: true, cancelable: true }));
+    })()`);
+    const specSent = await page.eval(`window.__mockSockets[0].sent.length`);
+    assert.equal(specSent, 0);
+
+    assert.equal(page.consoleErrors.length, 0);
+  } finally {
+    await page.close();
+  }
+});
+
+test('4.2 live backend 2-tab E2E: local-only ready chime, synchronised clash cues, and Reset cancellation', async () => {
+  const hostTab = await openTab(chrome.debugPort);
+  const p1Tab = await openTab(chrome.debugPort);
+
+  try {
+    await hostTab.navigate(baseUrl, STUB_AUDIO_INIT);
+    await hostTab.eval(`(() => {
+      document.getElementById('sound-toggle-btn').click();
+      document.getElementById('display-name-input').value = 'Host';
+      document.getElementById('entry-form').dispatchEvent(new Event('submit', { cancelable: true }));
+    })()`);
+    const shareLink = await hostTab.waitFor(() =>
+      hostTab.eval(`!document.getElementById('room-view').classList.contains('hidden') && document.getElementById('host-share-link').textContent`)
+    );
+
+    await p1Tab.navigate(shareLink, STUB_AUDIO_INIT);
+    await p1Tab.eval(`(() => {
+      document.getElementById('sound-toggle-btn').click();
+      document.getElementById('display-name-input').value = 'Ada';
+      document.querySelector('#fighter-grid [data-code="02"]').click();
+      document.getElementById('entry-form').dispatchEvent(new Event('submit', { cancelable: true }));
+    })()`);
+
+    await hostTab.waitFor(() =>
+      hostTab.eval(`document.querySelectorAll('#fighter-roster .participant-card').length === 2`)
+    );
+
+    // Participant casts vote with number key '2' (card '1') -> only Participant tab hears cursor-blip and ready-chime
+    await hostTab.eval(`window.PlanningBattleAudio.clearPlayedCues()`);
+    await p1Tab.eval(`window.PlanningBattleAudio.clearPlayedCues()`);
+    await p1Tab.eval(`document.dispatchEvent(new KeyboardEvent('keydown', { key: '2', bubbles: true, cancelable: true }))`);
+    await p1Tab.waitFor(() =>
+      p1Tab.eval(`window.PlanningBattleAudio.getPlayedCues().some(c => c.cue === 'ready-chime')`)
+    );
+    const p1Cues = await p1Tab.eval(`window.PlanningBattleAudio.getPlayedCues().map(c => c.cue)`);
+    const hostCues = await hostTab.eval(`window.PlanningBattleAudio.getPlayedCues().map(c => c.cue)`);
+    assert.deepEqual(p1Cues, ['cursor-blip', 'ready-chime']);
+    assert.deepEqual(hostCues, []);
+
+    // Host casts card '21' (key '8') and reveals -> both tabs play hit-impact & ko-echo
+    await hostTab.eval(`document.dispatchEvent(new KeyboardEvent('keydown', { key: '8', bubbles: true, cancelable: true }))`);
+    await hostTab.waitFor(() =>
+      hostTab.eval(`document.querySelectorAll('#fighter-roster .participant-card.is-ready').length === 2`)
+    );
+    await hostTab.eval(`window.PlanningBattleAudio.clearPlayedCues()`);
+    await p1Tab.eval(`window.PlanningBattleAudio.clearPlayedCues()`);
+    await hostTab.eval(`document.getElementById('reveal-btn').click()`);
+
+    await Promise.all([
+      hostTab.waitFor(() => hostTab.eval(`!document.getElementById('scorecard-panel').classList.contains('hidden')`), 5000),
+      p1Tab.waitFor(() => p1Tab.eval(`!document.getElementById('scorecard-panel').classList.contains('hidden')`), 5000)
+    ]);
+
+    const hostClashCues = await hostTab.eval(`window.PlanningBattleAudio.getPlayedCues().map(c => c.cue)`);
+    const p1ClashCues = await p1Tab.eval(`window.PlanningBattleAudio.getPlayedCues().map(c => c.cue)`);
+    assert.deepEqual(hostClashCues, ['hit-impact', 'ko-echo']);
+    assert.deepEqual(p1ClashCues, ['hit-impact', 'ko-echo']);
+
+    assert.equal(hostTab.consoleErrors.length, 0);
+    assert.equal(p1Tab.consoleErrors.length, 0);
+  } finally {
+    await hostTab.close().catch(() => {});
+    await p1Tab.close().catch(() => {});
+  }
+});
