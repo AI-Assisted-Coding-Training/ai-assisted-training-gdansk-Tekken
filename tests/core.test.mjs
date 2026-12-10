@@ -822,3 +822,118 @@ test('2.1 fight controls, debate timer, and reduced-motion DOM hooks exist in in
   assert.match(htmlSource, /id="replay-fight-btn"/);
   assert.match(htmlSource, /prefers-reduced-motion: reduce/);
 });
+
+test('1.1 detectLocalVoteRecorded triggers once on false->true transition and ignores repeats/refresh', () => {
+  const unvoted = {
+    users: [
+      { id: 'u-1', name: '01|Ada', hasVoted: false },
+      { id: 'u-2', name: '02|Ben', hasVoted: false }
+    ]
+  };
+  const voted = {
+    users: [
+      { id: 'u-1', name: '01|Ada', hasVoted: true },
+      { id: 'u-2', name: '02|Ben', hasVoted: false }
+    ]
+  };
+  const anotherJoined = {
+    users: [
+      { id: 'u-1', name: '01|Ada', hasVoted: true },
+      { id: 'u-2', name: '02|Ben', hasVoted: true },
+      { id: 'u-3', name: '03|Cam', hasVoted: false }
+    ]
+  };
+
+  // Fresh connect / refresh (no previous snapshot) never chimes
+  assert.equal(core.detectLocalVoteRecorded(null, unvoted, 'u-1'), false);
+  assert.equal(core.detectLocalVoteRecorded(null, voted, 'u-1'), false);
+
+  // First local vote recording triggers chime for local user only
+  assert.equal(core.detectLocalVoteRecorded(unvoted, voted, 'u-1'), true);
+  assert.equal(core.detectLocalVoteRecorded(unvoted, voted, 'u-2'), false);
+
+  // Repeated state broadcasts while already voted do not replay chime
+  assert.equal(core.detectLocalVoteRecorded(voted, anotherJoined, 'u-1'), false);
+  // Another user's first vote triggers only for that user
+  assert.equal(core.detectLocalVoteRecorded(voted, anotherJoined, 'u-2'), true);
+
+  // Reset back to unvoted does not chime
+  assert.equal(core.detectLocalVoteRecorded(voted, unvoted, 'u-1'), false);
+});
+
+test('1.1 planClashAudioCues schedules deterministic hit-impact and ko-echo cues from clash beats', () => {
+  const users = [
+    { id: 'u-1', name: '01|Ada', hasVoted: true },
+    { id: 'u-2', name: '02|Ben', hasVoted: true }
+  ];
+
+  const minorPlan = core.planOutlierClash('fib:dojo', users, { 'u-1': '1', 'u-2': '2' });
+  assert.deepEqual(JSON.parse(JSON.stringify(core.planClashAudioCues(minorPlan))), [
+    { cue: 'hit-impact', delayMs: minorPlan.beats.strike, intensity: 'minor' }
+  ]);
+
+  const counterPlan = core.planOutlierClash('fib:dojo', users, { 'u-1': '1', 'u-2': '5' });
+  assert.deepEqual(JSON.parse(JSON.stringify(core.planClashAudioCues(counterPlan))), [
+    { cue: 'hit-impact', delayMs: counterPlan.beats.strike, intensity: 'counter' },
+    { cue: 'hit-impact', delayMs: counterPlan.beats.finish, intensity: 'counter' }
+  ]);
+
+  const criticalPlan = core.planOutlierClash('fib:dojo', users, { 'u-1': '1', 'u-2': '21' });
+  assert.deepEqual(JSON.parse(JSON.stringify(core.planClashAudioCues(criticalPlan))), [
+    { cue: 'hit-impact', delayMs: criticalPlan.beats.strike, intensity: 'critical' },
+    { cue: 'ko-echo', delayMs: criticalPlan.beats.finish, intensity: 'critical' }
+  ]);
+
+  assert.equal(core.planClashAudioCues(null).length, 0);
+});
+
+test('1.1 resolveRoomShortcut maps 1-9 to deck order, Space to clash skip, and enforces guards', () => {
+  const fibCards = core.DECKS.fib.cards;
+  const tshirtCards = core.DECKS.tshirt.cards;
+  const baseCtx = {
+    view: 'room',
+    isConnected: true,
+    isSpectator: false,
+    isRevealed: false,
+    clashPhase: 'idle',
+    deckCards: fibCards
+  };
+
+  // Fibonacci 1..9 map to 0, 1, 2, 3, 5, 8, 13, 21, ?
+  ['0', '1', '2', '3', '5', '8', '13', '21', '?'].forEach((expected, i) => {
+    const res = JSON.parse(JSON.stringify(core.resolveRoomShortcut({ key: String(i + 1) }, baseCtx)));
+    assert.deepEqual(res, { action: 'vote', cardValue: expected, preventDefault: true });
+  });
+
+  // T-shirt 1..7 map to XS..☕, while 8 and 9 do nothing
+  const tshirtCtx = { ...baseCtx, deckCards: tshirtCards };
+  assert.deepEqual(JSON.parse(JSON.stringify(core.resolveRoomShortcut({ key: '1' }, tshirtCtx))), { action: 'vote', cardValue: 'XS', preventDefault: true });
+  assert.deepEqual(JSON.parse(JSON.stringify(core.resolveRoomShortcut({ key: '7' }, tshirtCtx))), { action: 'vote', cardValue: '☕', preventDefault: true });
+  assert.deepEqual(JSON.parse(JSON.stringify(core.resolveRoomShortcut({ key: '8' }, tshirtCtx))), { action: 'none', preventDefault: false });
+  assert.deepEqual(JSON.parse(JSON.stringify(core.resolveRoomShortcut({ key: '9' }, tshirtCtx))), { action: 'none', preventDefault: false });
+
+  // Guards: revealed, spectator, editable target, entry view, modifier keys, repeat
+  assert.equal(core.resolveRoomShortcut({ key: '3' }, { ...baseCtx, isRevealed: true }).action, 'none');
+  assert.equal(core.resolveRoomShortcut({ key: '3' }, { ...baseCtx, isSpectator: true }).action, 'none');
+  assert.equal(core.resolveRoomShortcut({ key: '3', isEditableTarget: true }, baseCtx).action, 'none');
+  assert.equal(core.resolveRoomShortcut({ key: '3' }, { ...baseCtx, view: 'entry' }).action, 'none');
+  assert.equal(core.resolveRoomShortcut({ key: '3', ctrlKey: true }, baseCtx).action, 'none');
+  assert.equal(core.resolveRoomShortcut({ key: '3', repeat: true }, baseCtx).action, 'none');
+
+  // Space skips active clash for Participant, ignored outside clash, for Spectator, and in editable targets
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(core.resolveRoomShortcut({ key: ' ' }, { ...baseCtx, isRevealed: true, clashPhase: 'playing' }))),
+    { action: 'skip-clash', preventDefault: true }
+  );
+  assert.equal(core.resolveRoomShortcut({ key: ' ' }, { ...baseCtx, clashPhase: 'idle' }).action, 'none');
+  assert.equal(core.resolveRoomShortcut({ key: ' ' }, { ...baseCtx, isRevealed: true, clashPhase: 'settled' }).action, 'none');
+  assert.equal(core.resolveRoomShortcut({ key: ' ' }, { ...baseCtx, isRevealed: true, clashPhase: 'playing', isSpectator: true }).action, 'none');
+  assert.equal(core.resolveRoomShortcut({ key: ' ', isEditableTarget: true }, { ...baseCtx, isRevealed: true, clashPhase: 'playing' }).action, 'none');
+});
+
+test('2.1 sound toggle button DOM hook exists in index.html with zero external audio assets', () => {
+  assert.match(htmlSource, /id="sound-toggle-btn"/);
+  assert.match(htmlSource, /aria-pressed="false"/);
+  assert.doesNotMatch(htmlSource, /<audio\b/i);
+  assert.doesNotMatch(htmlSource, /\.(mp3|wav|ogg|m4a)\b/i);
+});
