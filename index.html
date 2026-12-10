@@ -1,0 +1,1549 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Planning Battle — Select Fighter &amp; Arena</title>
+  <style>
+    /* === Design Tokens & Arcade Base === */
+    :root {
+      --bg-base: #090b14;
+      --bg-panel: #121728;
+      --bg-panel-alt: #181f36;
+      --border-subtle: rgba(148, 163, 184, 0.22);
+      --border-strong: rgba(56, 189, 248, 0.55);
+      --text-primary: #f8fafc;
+      --text-secondary: #cbd5e1;
+      --text-muted: #94a3b8;
+      --accent-gold: #facc15;
+      --accent-cyan: #38bdf8;
+      --accent-crimson: #ef4444;
+      --accent-emerald: #10b981;
+      --accent-violet: #a855f7;
+      --danger-bg: rgba(239, 68, 68, 0.14);
+      --danger-border: rgba(239, 68, 68, 0.65);
+      --radius-sm: 6px;
+      --radius-md: 10px;
+      --radius-lg: 14px;
+      --shadow-card: 0 12px 30px rgba(0, 0, 0, 0.45);
+      --font-display: "Impact", "Arial Black", "Segoe UI", system-ui, sans-serif;
+      --font-body: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      --font-mono: ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas, monospace;
+
+      /* Stage theme defaults (Neon Dojo) */
+      --stage-bg-1: #0b0f26;
+      --stage-bg-2: #1c1138;
+      --stage-grid: rgba(56, 189, 248, 0.14);
+      --stage-accent: #38bdf8;
+      --stage-glow: rgba(236, 72, 153, 0.24);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: var(--font-body);
+      color: var(--text-primary);
+      background:
+        radial-gradient(circle at 20% 0%, rgba(56, 189, 248, 0.14), transparent 45%),
+        radial-gradient(circle at 80% 10%, rgba(236, 72, 153, 0.12), transparent 45%),
+        var(--bg-base);
+      line-height: 1.45;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* === Stage Themes === */
+    [data-stage="dojo"] {
+      --stage-bg-1: #0a1026;
+      --stage-bg-2: #22103c;
+      --stage-grid: rgba(56, 189, 248, 0.16);
+      --stage-accent: #38bdf8;
+      --stage-glow: rgba(236, 72, 153, 0.28);
+    }
+
+    [data-stage="roof"] {
+      --stage-bg-1: #07161e;
+      --stage-bg-2: #0f2933;
+      --stage-grid: rgba(16, 185, 129, 0.16);
+      --stage-accent: #10b981;
+      --stage-glow: rgba(56, 189, 248, 0.24);
+    }
+
+    [data-stage="temple"] {
+      --stage-bg-1: #18110b;
+      --stage-bg-2: #2f1b0d;
+      --stage-grid: rgba(245, 158, 11, 0.16);
+      --stage-accent: #f59e0b;
+      --stage-glow: rgba(239, 68, 68, 0.24);
+    }
+
+    /* === Layout & Header === */
+    .app-shell {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 20px 18px 40px;
+    }
+
+    .app-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 20px;
+      padding-bottom: 14px;
+      border-bottom: 2px solid var(--border-subtle);
+    }
+
+    .brand-title {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: clamp(1.6rem, 3vw, 2.3rem);
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--accent-gold);
+      text-shadow: 0 3px 0 rgba(239, 68, 68, 0.75);
+    }
+
+    .brand-subtitle {
+      margin: 2px 0 0;
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+
+    /* === Entry Screen === */
+    .entry-grid {
+      display: grid;
+      grid-template-columns: 1.55fr 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+
+    @media (max-width: 880px) {
+      .entry-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .panel {
+      background: linear-gradient(180deg, var(--bg-panel-alt), var(--bg-panel));
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      padding: 18px;
+      box-shadow: var(--shadow-card);
+    }
+
+    .panel-title {
+      margin: 0 0 12px;
+      font-family: var(--font-display);
+      font-size: 1.05rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--accent-cyan);
+    }
+
+    .fighter-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(185px, 1fr));
+      gap: 12px;
+    }
+
+    .fighter-card {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 12px;
+      border-radius: var(--radius-md);
+      border: 2px solid var(--border-subtle);
+      background: rgba(9, 11, 20, 0.72);
+      color: var(--text-primary);
+      text-align: left;
+      cursor: pointer;
+      transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+      font-family: inherit;
+    }
+
+    .fighter-card:hover {
+      transform: translateY(-2px);
+      border-color: var(--fighter-primary, var(--accent-cyan));
+    }
+
+    .fighter-card:focus-visible {
+      outline: 2px solid var(--accent-gold);
+      outline-offset: 2px;
+    }
+
+    .fighter-card.selected {
+      border-color: var(--fighter-primary, var(--accent-gold));
+      box-shadow: 0 0 0 2px rgba(250, 204, 21, 0.35), 0 10px 24px rgba(0, 0, 0, 0.5);
+      background: linear-gradient(160deg, rgba(255, 255, 255, 0.07), rgba(9, 11, 20, 0.9));
+    }
+
+    .fighter-portrait {
+      width: 100%;
+      height: 104px;
+      border-radius: var(--radius-sm);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at 50% 35%, var(--fighter-primary, #38bdf8), var(--fighter-secondary, #1e293b) 78%);
+      overflow: hidden;
+    }
+
+    .fighter-portrait svg {
+      width: 88px;
+      height: 88px;
+      display: block;
+    }
+
+    .fighter-code {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 700;
+      background: rgba(9, 11, 20, 0.85);
+      color: var(--fighter-accent, var(--accent-gold));
+      border: 1px solid rgba(255, 255, 255, 0.18);
+    }
+
+    .fighter-name {
+      font-weight: 700;
+      font-size: 0.92rem;
+      color: var(--text-primary);
+    }
+
+    .fighter-move {
+      font-size: 0.74rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--fighter-accent, var(--accent-gold));
+    }
+
+    .fighter-bio {
+      margin: 0;
+      font-size: 0.78rem;
+      color: var(--text-secondary);
+    }
+
+    .spectator-card {
+      margin-top: 12px;
+      width: 100%;
+      flex-direction: row;
+      align-items: center;
+      gap: 14px;
+      --fighter-primary: #64748b;
+      --fighter-secondary: #1e293b;
+      --fighter-accent: #e2e8f0;
+    }
+
+    .spectator-card .fighter-portrait {
+      width: 68px;
+      height: 68px;
+      flex-shrink: 0;
+    }
+
+    .spectator-card .fighter-portrait svg {
+      width: 52px;
+      height: 52px;
+    }
+
+    /* === Forms & Controls === */
+    .field {
+      margin-bottom: 14px;
+    }
+
+    .field-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 6px;
+    }
+
+    label {
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    .char-count {
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      color: var(--text-muted);
+    }
+
+    .char-count.invalid {
+      color: #fca5a5;
+      font-weight: 700;
+    }
+
+    input[type="text"] {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-subtle);
+      background: rgba(9, 11, 20, 0.85);
+      color: var(--text-primary);
+      font-size: 0.95rem;
+      font-family: inherit;
+    }
+
+    input[type="text"]:focus {
+      outline: none;
+      border-color: var(--accent-cyan);
+      box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.25);
+    }
+
+    .mode-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .mode-tab {
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-subtle);
+      background: rgba(9, 11, 20, 0.65);
+      color: var(--text-secondary);
+      font-weight: 700;
+      font-size: 0.86rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      cursor: pointer;
+    }
+
+    .mode-tab.active {
+      background: linear-gradient(180deg, rgba(56, 189, 248, 0.24), rgba(56, 189, 248, 0.1));
+      border-color: var(--accent-cyan);
+      color: var(--text-primary);
+    }
+
+    .option-group {
+      display: grid;
+      gap: 8px;
+    }
+
+    .option-group.two-col {
+      grid-template-columns: 1fr 1fr;
+    }
+
+    .option-group.three-col {
+      grid-template-columns: repeat(3, 1fr);
+    }
+
+    .choice-btn {
+      padding: 9px 10px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-subtle);
+      background: rgba(9, 11, 20, 0.72);
+      color: var(--text-secondary);
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      text-align: center;
+    }
+
+    .choice-btn.selected {
+      border-color: var(--accent-gold);
+      color: var(--accent-gold);
+      background: rgba(250, 204, 21, 0.12);
+    }
+
+    .primary-btn {
+      width: 100%;
+      padding: 12px 16px;
+      border: none;
+      border-radius: var(--radius-sm);
+      background: linear-gradient(180deg, #facc15, #eab308);
+      color: #090b14;
+      font-family: var(--font-display);
+      font-size: 1rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      cursor: pointer;
+      box-shadow: 0 4px 0 #a16207;
+    }
+
+    .primary-btn:hover:not(:disabled) {
+      filter: brightness(1.06);
+    }
+
+    .primary-btn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .secondary-btn {
+      padding: 7px 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      background: rgba(56, 189, 248, 0.14);
+      color: var(--text-primary);
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .error-banner {
+      margin-bottom: 14px;
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--danger-border);
+      background: var(--danger-bg);
+      color: #fecaca;
+      font-size: 0.86rem;
+    }
+
+    .field-error {
+      margin: 6px 0 0;
+      font-size: 0.8rem;
+      color: #fca5a5;
+    }
+
+    .status-note {
+      margin: 10px 0 0;
+      font-size: 0.84rem;
+      color: var(--accent-cyan);
+    }
+
+    /* === Battle Room View === */
+    .arena-shell {
+      border-radius: var(--radius-lg);
+      border: 2px solid var(--stage-accent);
+      background:
+        linear-gradient(135deg, var(--stage-glow), transparent 45%),
+        repeating-linear-gradient(
+          90deg,
+          transparent,
+          transparent 38px,
+          var(--stage-grid) 38px,
+          var(--stage-grid) 39px
+        ),
+        linear-gradient(180deg, var(--stage-bg-1), var(--stage-bg-2));
+      padding: 20px;
+      box-shadow: var(--shadow-card);
+    }
+
+    .arena-topbar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding-bottom: 14px;
+      margin-bottom: 18px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.16);
+    }
+
+    .arena-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      background: rgba(9, 11, 20, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      color: var(--text-primary);
+    }
+
+    .badge-host {
+      border-color: var(--accent-gold);
+      color: var(--accent-gold);
+    }
+
+    .host-share-box {
+      margin-bottom: 18px;
+      padding: 14px;
+      border-radius: var(--radius-md);
+      background: rgba(9, 11, 20, 0.78);
+      border: 1px solid rgba(250, 204, 21, 0.45);
+      display: grid;
+      gap: 10px;
+    }
+
+    .share-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .share-label {
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--accent-gold);
+      font-weight: 700;
+      min-width: 112px;
+    }
+
+    .share-value {
+      font-family: var(--font-mono);
+      font-size: 0.86rem;
+      padding: 5px 8px;
+      border-radius: 4px;
+      background: rgba(255, 255, 255, 0.07);
+      color: var(--text-primary);
+      word-break: break-all;
+      flex: 1;
+    }
+
+    .roster-section-title {
+      margin: 0 0 10px;
+      font-family: var(--font-display);
+      font-size: 0.95rem;
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+      color: var(--stage-accent);
+    }
+
+    .roster-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    .participant-card {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 12px;
+      border-radius: var(--radius-md);
+      background: rgba(9, 11, 20, 0.8);
+      border: 2px solid var(--fighter-primary, var(--border-subtle));
+    }
+
+    .participant-card.is-self {
+      box-shadow: 0 0 0 2px rgba(250, 204, 21, 0.45);
+    }
+
+    .participant-avatar {
+      width: 52px;
+      height: 52px;
+      border-radius: var(--radius-sm);
+      background: radial-gradient(circle at 50% 35%, var(--fighter-primary, #38bdf8), var(--fighter-secondary, #1e293b) 80%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .participant-avatar svg {
+      width: 44px;
+      height: 44px;
+    }
+
+    .participant-info {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .participant-name {
+      font-weight: 700;
+      font-size: 0.92rem;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .participant-role {
+      font-size: 0.76rem;
+      color: var(--text-secondary);
+    }
+
+    .participant-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      margin-top: 4px;
+    }
+
+    .mini-tag {
+      font-size: 0.68rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      padding: 1px 6px;
+      border-radius: 4px;
+      background: rgba(255, 255, 255, 0.1);
+      color: var(--text-primary);
+    }
+
+    .mini-tag.host {
+      background: rgba(250, 204, 21, 0.2);
+      color: var(--accent-gold);
+    }
+
+    .mini-tag.you {
+      background: rgba(56, 189, 248, 0.22);
+      color: var(--accent-cyan);
+    }
+
+    .spectator-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      min-height: 36px;
+    }
+
+    .spectator-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 10px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(148, 163, 184, 0.4);
+      font-size: 0.84rem;
+    }
+
+    .spectator-pill svg {
+      width: 18px;
+      height: 18px;
+      flex-shrink: 0;
+    }
+
+    .empty-note {
+      margin: 0;
+      font-size: 0.84rem;
+      color: var(--text-muted);
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="app-header">
+      <div>
+        <h1 class="brand-title">Planning Battle</h1>
+        <p class="brand-subtitle">Arcade Estimation Arena</p>
+      </div>
+      <div id="header-status"></div>
+    </header>
+
+    <main id="app-root">
+      <section id="entry-view" class="entry-grid" aria-label="Character select and room entry">
+        <div class="panel">
+          <h2 class="panel-title">1. Choose Fighter or Spectator</h2>
+          <div id="fighter-grid" class="fighter-grid" role="radiogroup" aria-label="Tribute fighters"></div>
+          <button type="button" id="spectator-btn" class="fighter-card spectator-card" role="radio" aria-checked="false"></button>
+        </div>
+
+        <div class="panel">
+          <h2 class="panel-title">2. Enter the Arena</h2>
+          <div id="entry-error" class="error-banner hidden" role="alert"></div>
+
+          <form id="entry-form" novalidate>
+            <div class="field">
+              <div class="field-header">
+                <label for="display-name-input">Display Name</label>
+                <span id="name-char-count" class="char-count">0 / 28</span>
+              </div>
+              <input
+                id="display-name-input"
+                name="displayName"
+                type="text"
+                autocomplete="nickname"
+                placeholder="Enter your fighter name"
+                aria-describedby="name-error"
+              />
+              <p id="name-error" class="field-error hidden" role="alert"></p>
+            </div>
+
+            <div class="mode-tabs" role="tablist" aria-label="Room entry mode">
+              <button type="button" id="mode-create-btn" class="mode-tab active" role="tab" aria-selected="true">Create Room</button>
+              <button type="button" id="mode-join-btn" class="mode-tab" role="tab" aria-selected="false">Join Room</button>
+            </div>
+
+            <div id="create-options">
+              <div class="field">
+                <div class="field-header">
+                  <label>Estimation Deck</label>
+                </div>
+                <div id="deck-options" class="option-group two-col" role="radiogroup" aria-label="Estimation deck">
+                  <button type="button" class="choice-btn selected" data-deck="fib" role="radio" aria-checked="true">Fibonacci</button>
+                  <button type="button" class="choice-btn" data-deck="tshirt" role="radio" aria-checked="false">T-Shirt Sizes</button>
+                </div>
+              </div>
+
+              <div class="field">
+                <div class="field-header">
+                  <label>Arcade Stage</label>
+                </div>
+                <div id="stage-options" class="option-group three-col" role="radiogroup" aria-label="Arcade stage">
+                  <button type="button" class="choice-btn selected" data-stage="dojo" role="radio" aria-checked="true">Neon Dojo</button>
+                  <button type="button" class="choice-btn" data-stage="roof" role="radio" aria-checked="false">Rooftop Server Rack</button>
+                  <button type="button" class="choice-btn" data-stage="temple" role="radio" aria-checked="false">Monolith Temple</button>
+                </div>
+              </div>
+            </div>
+
+            <div id="join-options" class="hidden">
+              <div class="field">
+                <div class="field-header">
+                  <label for="room-code-input">Room Code</label>
+                </div>
+                <input
+                  id="room-code-input"
+                  name="roomCode"
+                  type="text"
+                  autocomplete="off"
+                  spellcheck="false"
+                  placeholder="e.g. k7m2p9-4x8q1z"
+                  aria-describedby="room-code-error"
+                />
+                <p id="room-code-error" class="field-error hidden" role="alert"></p>
+              </div>
+            </div>
+
+            <button type="submit" id="enter-arena-btn" class="primary-btn">Create Battle Room</button>
+            <p id="connecting-status" class="status-note hidden" aria-live="polite">Connecting to arena...</p>
+          </form>
+        </div>
+      </section>
+
+      <section id="room-view" class="arena-shell hidden" data-stage="dojo" aria-label="Battle room">
+        <div class="arena-topbar">
+          <div class="arena-meta">
+            <span id="arena-stage-badge" class="badge">Stage: Neon Dojo</span>
+            <span id="arena-deck-badge" class="badge">Deck: Fibonacci</span>
+            <span id="arena-role-badge" class="badge hidden"></span>
+          </div>
+          <button type="button" id="leave-room-btn" class="secondary-btn">Leave Room</button>
+        </div>
+
+        <div id="host-share-box" class="host-share-box hidden">
+          <div class="share-row">
+            <span class="share-label">Room Code</span>
+            <code id="host-room-code" class="share-value"></code>
+            <button type="button" id="copy-code-btn" class="secondary-btn">Copy Code</button>
+          </div>
+          <div class="share-row">
+            <span class="share-label">Shareable Link</span>
+            <code id="host-share-link" class="share-value"></code>
+            <button type="button" id="copy-link-btn" class="secondary-btn">Copy Link</button>
+          </div>
+        </div>
+
+        <div>
+          <h2 class="roster-section-title">Fighters in Arena</h2>
+          <div id="fighter-roster" class="roster-grid"></div>
+        </div>
+
+        <div>
+          <h2 class="roster-section-title">Spectators</h2>
+          <div id="spectator-strip" class="spectator-strip"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    (function (global) {
+      'use strict';
+
+      /* === Core Protocol & Domain Helpers === */
+      const WS_ENDPOINT = 'wss://planning-poker-backend-ymq7.onrender.com/ws';
+      const MAX_DISPLAY_NAME_LENGTH = 28;
+      const MAX_ROOM_CODE_LENGTH = 128;
+      const SPECTATOR_CODE = 'SP';
+      const ROOM_CODE_REGEX = /^[a-z0-9]{4,32}(-[a-z0-9]{4,32})*$/;
+      const IDENTITY_PREFIX_REGEX = /^(0[1-7]|SP)\|([\s\S]*)$/;
+      const ROOM_ALPHABET = 'abcdefghijklmnopqrstuvwxyz0123456789';
+
+      const DECKS = {
+        fib: { id: 'fib', label: 'Fibonacci', cards: ['0', '1', '2', '3', '5', '8', '13', '21', '?', '☕'] },
+        tshirt: { id: 'tshirt', label: 'T-Shirt Sizes', cards: ['XS', 'S', 'M', 'L', 'XL', '?', '☕'] }
+      };
+
+      const STAGES = {
+        dojo: { id: 'dojo', label: 'Neon Dojo' },
+        roof: { id: 'roof', label: 'Rooftop Server Rack' },
+        temple: { id: 'temple', label: 'Monolith Temple' }
+      };
+
+      const FIGHTERS = [
+        {
+          code: '01',
+          name: 'Jin "Refactor" Kazama',
+          move: 'Electric Wind Debt Fist',
+          bio: 'Strikes legacy monoliths with lightning precision and zero regressions.',
+          palette: { primary: '#38bdf8', secondary: '#1e3a8a', accent: '#facc15' },
+          svg: '<svg viewBox="0 0 120 120" aria-hidden="true"><polygon points="60,10 82,28 72,38 92,44 74,56 88,108 60,92 32,108 46,56 28,44 48,38 38,28" fill="#0f172a"/><polygon points="60,18 74,30 60,42 46,30" fill="#38bdf8"/><polygon points="24,48 52,58 30,68" fill="#facc15"/><polygon points="96,48 68,58 90,68" fill="#facc15"/></svg>'
+        },
+        {
+          code: '02',
+          name: 'Paul "Prod-Push" Phoenix',
+          move: 'Death-Deploy Fist',
+          bio: 'Ships straight to main on Friday afternoon without blinking.',
+          palette: { primary: '#ef4444', secondary: '#7f1d1d', accent: '#fbbf24' },
+          svg: '<svg viewBox="0 0 120 120" aria-hidden="true"><rect x="46" y="8" width="28" height="30" rx="2" fill="#fbbf24"/><polygon points="36,40 84,40 94,108 26,108" fill="#0f172a"/><polygon points="44,44 76,44 68,78 52,78" fill="#ef4444"/><rect x="18" y="54" width="22" height="16" rx="3" fill="#fbbf24"/></svg>'
+        },
+        {
+          code: '03',
+          name: 'King "Scrum" Mask',
+          move: 'Rolling Ceremony Suplex',
+          bio: 'Turns rambling stand-ups into crisp, timeboxed team victories.',
+          palette: { primary: '#f59e0b', secondary: '#78350f', accent: '#fef08a' },
+          svg: '<svg viewBox="0 0 120 120" aria-hidden="true"><polygon points="34,14 48,30 72,30 86,14 82,48 60,60 38,48" fill="#f59e0b"/><polygon points="48,38 56,42 48,46" fill="#0f172a"/><polygon points="72,38 64,42 72,46" fill="#0f172a"/><polygon points="30,62 90,62 98,108 22,108" fill="#0f172a"/><polygon points="44,68 76,68 60,96" fill="#fef08a"/></svg>'
+        },
+        {
+          code: '04',
+          name: 'Nina "QA" Williams',
+          move: 'Edge-Case Sleeper Hold',
+          bio: 'Finds the one boundary bug nobody thought to test before release.',
+          palette: { primary: '#a855f7', secondary: '#4c1d95', accent: '#f472b6' },
+          svg: '<svg viewBox="0 0 120 120" aria-hidden="true"><polygon points="60,14 78,28 74,48 46,48 42,28" fill="#0f172a"/><polygon points="36,52 84,52 72,108 48,108" fill="#a855f7"/><polygon points="24,62 46,56 42,72" fill="#f472b6"/><polygon points="96,62 74,56 78,72" fill="#f472b6"/><circle cx="60" cy="34" r="7" fill="#f472b6"/></svg>'
+        },
+        {
+          code: '05',
+          name: 'Yoshimitsu "Legacy" Blade',
+          move: 'Spaghetti-Code Seppuku',
+          bio: 'Slices through ten-year-old conditionals with uncanny calm.',
+          palette: { primary: '#10b981', secondary: '#064e3b', accent: '#6ee7b7' },
+          svg: '<svg viewBox="0 0 120 120" aria-hidden="true"><polygon points="60,10 86,34 60,52 34,34" fill="#0f172a"/><polygon points="22,22 46,36 30,44" fill="#6ee7b7"/><polygon points="98,22 74,36 90,44" fill="#6ee7b7"/><polygon points="38,54 82,54 90,108 30,108" fill="#10b981"/><rect x="86" y="18" width="6" height="84" transform="rotate(14 89 60)" fill="#f8fafc"/></svg>'
+        },
+        {
+          code: '06',
+          name: 'Eddy "Scope-Creep" Gordo',
+          move: 'Infinite Sprint Kick',
+          bio: 'Weaves around shifting requirements with unstoppable momentum.',
+          palette: { primary: '#22c55e', secondary: '#14532d', accent: '#fde047' },
+          svg: '<svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="28" r="14" fill="#0f172a"/><polygon points="44,44 76,44 68,74 52,74" fill="#fde047"/><polygon points="52,72 20,96 30,108 62,84" fill="#22c55e"/><polygon points="68,72 100,56 106,68 74,84" fill="#0f172a"/></svg>'
+        },
+        {
+          code: '07',
+          name: 'Panda "Junior" Dev',
+          move: 'Rubber-Duck Slam',
+          bio: 'Asks the simplest question in the room and unlocks the whole team.',
+          palette: { primary: '#e2e8f0', secondary: '#334155', accent: '#fb923c' },
+          svg: '<svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="38" cy="24" r="11" fill="#0f172a"/><circle cx="82" cy="24" r="11" fill="#0f172a"/><circle cx="60" cy="40" r="22" fill="#f8fafc"/><circle cx="51" cy="38" r="5" fill="#0f172a"/><circle cx="69" cy="38" r="5" fill="#0f172a"/><rect x="30" y="62" width="60" height="44" rx="18" fill="#0f172a"/><ellipse cx="60" cy="84" rx="18" ry="14" fill="#f8fafc"/><circle cx="88" cy="76" r="8" fill="#fb923c"/></svg>'
+        }
+      ];
+
+      const SPECTATOR_SVG = '<svg viewBox="0 0 120 120" aria-hidden="true"><ellipse cx="60" cy="60" rx="46" ry="28" fill="#0f172a" stroke="#e2e8f0" stroke-width="6"/><circle cx="60" cy="60" r="15" fill="#38bdf8"/><circle cx="60" cy="60" r="6" fill="#0f172a"/></svg>';
+
+      const FIGHTER_BY_CODE = FIGHTERS.reduce(function (acc, fighter) {
+        acc[fighter.code] = fighter;
+        return acc;
+      }, {});
+
+      function validateDisplayName(rawName) {
+        const trimmed = String(rawName == null ? '' : rawName).trim();
+        if (trimmed.length === 0) {
+          return { ok: false, trimmed: '', error: 'Display name is required.' };
+        }
+        if (trimmed.length > MAX_DISPLAY_NAME_LENGTH) {
+          return {
+            ok: false,
+            trimmed: trimmed,
+            error: 'Display name must be ' + MAX_DISPLAY_NAME_LENGTH + ' characters or fewer.'
+          };
+        }
+        return { ok: true, trimmed: trimmed, error: null };
+      }
+
+      function encodeParticipantName(roleCode, trimmedName) {
+        const prefix = roleCode === SPECTATOR_CODE || FIGHTER_BY_CODE[roleCode] ? roleCode : FIGHTERS[0].code;
+        return prefix + '|' + trimmedName;
+      }
+
+      function hashUserIdToFighterCode(userId) {
+        const input = String(userId == null ? '' : userId);
+        let hash = 2166136261;
+        for (let i = 0; i < input.length; i += 1) {
+          hash ^= input.charCodeAt(i);
+          hash = Math.imul(hash, 16777619);
+        }
+        const index = (hash >>> 0) % FIGHTERS.length;
+        return FIGHTERS[index].code;
+      }
+
+      function decodeParticipantIdentity(rawName, userId) {
+        const text = String(rawName == null ? '' : rawName);
+        const match = IDENTITY_PREFIX_REGEX.exec(text);
+        if (match) {
+          const code = match[1];
+          const displayName = match[2];
+          if (code === SPECTATOR_CODE) {
+            return {
+              role: 'spectator',
+              code: SPECTATOR_CODE,
+              fighter: null,
+              displayName: displayName,
+              isPrefixed: true
+            };
+          }
+          return {
+            role: 'fighter',
+            code: code,
+            fighter: FIGHTER_BY_CODE[code],
+            displayName: displayName,
+            isPrefixed: true
+          };
+        }
+        const fallbackCode = hashUserIdToFighterCode(userId);
+        return {
+          role: 'fighter',
+          code: fallbackCode,
+          fighter: FIGHTER_BY_CODE[fallbackCode],
+          displayName: text,
+          isPrefixed: false
+        };
+      }
+
+      function generateRoomCode(getRandomBytes) {
+        const byteSource = typeof getRandomBytes === 'function'
+          ? getRandomBytes
+          : function (count) {
+              const arr = new Uint8Array(count);
+              global.crypto.getRandomValues(arr);
+              return arr;
+            };
+        const bytes = byteSource(12);
+        let first = '';
+        let second = '';
+        for (let i = 0; i < 6; i += 1) {
+          first += ROOM_ALPHABET[bytes[i] % ROOM_ALPHABET.length];
+          second += ROOM_ALPHABET[bytes[i + 6] % ROOM_ALPHABET.length];
+        }
+        return first + '-' + second;
+      }
+
+      function validateRoomCode(rawCode) {
+        const normalized = String(rawCode == null ? '' : rawCode).trim();
+        if (!normalized) {
+          return { ok: false, normalized: '', error: 'Room code is required.' };
+        }
+        if (normalized.length > MAX_ROOM_CODE_LENGTH || !ROOM_CODE_REGEX.test(normalized)) {
+          return {
+            ok: false,
+            normalized: normalized,
+            error: 'Use lowercase letters and digits in 4–32 character segments separated by single dashes.'
+          };
+        }
+        return { ok: true, normalized: normalized, error: null };
+      }
+
+      function encodeDeckStage(deck, stage) {
+        const safeDeck = DECKS[deck] ? deck : 'fib';
+        const safeStage = STAGES[stage] ? stage : 'dojo';
+        return safeDeck + ':' + safeStage;
+      }
+
+      function parseDeckStage(rawDeck) {
+        const text = String(rawDeck == null ? '' : rawDeck).trim();
+        const parts = text.split(':');
+        const deckKey = DECKS[parts[0]] ? parts[0] : 'fib';
+        const stageKey = STAGES[parts[1]] ? parts[1] : 'dojo';
+        return {
+          deck: deckKey,
+          stage: stageKey,
+          deckLabel: DECKS[deckKey].label,
+          stageLabel: STAGES[stageKey].label,
+          cards: DECKS[deckKey].cards
+        };
+      }
+
+      function buildWebSocketUrl(options) {
+        const url = new URL(options.endpoint || WS_ENDPOINT);
+        const params = new URLSearchParams();
+        params.set('room', options.roomId);
+        params.set('name', encodeParticipantName(options.roleCode, options.displayName));
+        if (options.isCreate) {
+          params.set('deck', encodeDeckStage(options.deck, options.stage));
+        }
+        url.search = params.toString();
+        return url.toString();
+      }
+
+      function buildShareableUrl(baseHref, roomId) {
+        const url = new URL(baseHref);
+        url.search = '';
+        url.hash = '';
+        url.searchParams.set('room', roomId);
+        return url.toString();
+      }
+
+      function readRoomCodeFromUrl(searchString) {
+        const params = new URLSearchParams(searchString || '');
+        const raw = params.get('room');
+        return raw ? raw.trim() : '';
+      }
+
+      const PlanningBattleCore = {
+        WS_ENDPOINT: WS_ENDPOINT,
+        MAX_DISPLAY_NAME_LENGTH: MAX_DISPLAY_NAME_LENGTH,
+        MAX_ROOM_CODE_LENGTH: MAX_ROOM_CODE_LENGTH,
+        SPECTATOR_CODE: SPECTATOR_CODE,
+        ROOM_CODE_REGEX: ROOM_CODE_REGEX,
+        DECKS: DECKS,
+        STAGES: STAGES,
+        FIGHTERS: FIGHTERS,
+        SPECTATOR_SVG: SPECTATOR_SVG,
+        validateDisplayName: validateDisplayName,
+        encodeParticipantName: encodeParticipantName,
+        hashUserIdToFighterCode: hashUserIdToFighterCode,
+        decodeParticipantIdentity: decodeParticipantIdentity,
+        generateRoomCode: generateRoomCode,
+        validateRoomCode: validateRoomCode,
+        encodeDeckStage: encodeDeckStage,
+        parseDeckStage: parseDeckStage,
+        buildWebSocketUrl: buildWebSocketUrl,
+        buildShareableUrl: buildShareableUrl,
+        readRoomCodeFromUrl: readRoomCodeFromUrl
+      };
+
+      global.PlanningBattleCore = PlanningBattleCore;
+
+      /* === UI & WebSocket Controller === */
+      if (typeof document === 'undefined') {
+        return;
+      }
+
+      const state = {
+        view: 'entry',
+        mode: 'create',
+        selectedRole: '01',
+        selectedDeck: 'fib',
+        selectedStage: 'dojo',
+        connecting: false,
+        hasReceivedWelcome: false,
+        myUserId: null,
+        roomId: null,
+        roomState: null,
+        socket: null
+      };
+
+      const el = {
+        entryView: document.getElementById('entry-view'),
+        roomView: document.getElementById('room-view'),
+        fighterGrid: document.getElementById('fighter-grid'),
+        spectatorBtn: document.getElementById('spectator-btn'),
+        entryError: document.getElementById('entry-error'),
+        entryForm: document.getElementById('entry-form'),
+        nameInput: document.getElementById('display-name-input'),
+        nameCharCount: document.getElementById('name-char-count'),
+        nameError: document.getElementById('name-error'),
+        modeCreateBtn: document.getElementById('mode-create-btn'),
+        modeJoinBtn: document.getElementById('mode-join-btn'),
+        createOptions: document.getElementById('create-options'),
+        joinOptions: document.getElementById('join-options'),
+        deckOptions: document.getElementById('deck-options'),
+        stageOptions: document.getElementById('stage-options'),
+        roomCodeInput: document.getElementById('room-code-input'),
+        roomCodeError: document.getElementById('room-code-error'),
+        submitBtn: document.getElementById('enter-arena-btn'),
+        connectingStatus: document.getElementById('connecting-status'),
+        arenaStageBadge: document.getElementById('arena-stage-badge'),
+        arenaDeckBadge: document.getElementById('arena-deck-badge'),
+        arenaRoleBadge: document.getElementById('arena-role-badge'),
+        leaveRoomBtn: document.getElementById('leave-room-btn'),
+        hostShareBox: document.getElementById('host-share-box'),
+        hostRoomCode: document.getElementById('host-room-code'),
+        hostShareLink: document.getElementById('host-share-link'),
+        copyCodeBtn: document.getElementById('copy-code-btn'),
+        copyLinkBtn: document.getElementById('copy-link-btn'),
+        fighterRoster: document.getElementById('fighter-roster'),
+        spectatorStrip: document.getElementById('spectator-strip')
+      };
+
+      function setEntryError(message) {
+        if (!message) {
+          el.entryError.textContent = '';
+          el.entryError.classList.add('hidden');
+          return;
+        }
+        el.entryError.textContent = message;
+        el.entryError.classList.remove('hidden');
+      }
+
+      function setFieldError(targetEl, message) {
+        if (!message) {
+          targetEl.textContent = '';
+          targetEl.classList.add('hidden');
+          return;
+        }
+        targetEl.textContent = message;
+        targetEl.classList.remove('hidden');
+      }
+
+      function updateCharCount() {
+        const trimmedLen = el.nameInput.value.trim().length;
+        el.nameCharCount.textContent = trimmedLen + ' / ' + MAX_DISPLAY_NAME_LENGTH;
+        el.nameCharCount.classList.toggle('invalid', trimmedLen > MAX_DISPLAY_NAME_LENGTH);
+      }
+
+      function renderFighterSelection() {
+        el.fighterGrid.innerHTML = '';
+        FIGHTERS.forEach(function (fighter) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'fighter-card' + (state.selectedRole === fighter.code ? ' selected' : '');
+          btn.setAttribute('role', 'radio');
+          btn.setAttribute('aria-checked', String(state.selectedRole === fighter.code));
+          btn.dataset.code = fighter.code;
+          btn.style.setProperty('--fighter-primary', fighter.palette.primary);
+          btn.style.setProperty('--fighter-secondary', fighter.palette.secondary);
+          btn.style.setProperty('--fighter-accent', fighter.palette.accent);
+
+          const codeSpan = document.createElement('span');
+          codeSpan.className = 'fighter-code';
+          codeSpan.textContent = fighter.code;
+
+          const portrait = document.createElement('div');
+          portrait.className = 'fighter-portrait';
+          portrait.innerHTML = fighter.svg;
+
+          const nameDiv = document.createElement('div');
+          nameDiv.className = 'fighter-name';
+          nameDiv.textContent = fighter.name;
+
+          const moveDiv = document.createElement('div');
+          moveDiv.className = 'fighter-move';
+          moveDiv.textContent = fighter.move;
+
+          const bioP = document.createElement('p');
+          bioP.className = 'fighter-bio';
+          bioP.textContent = fighter.bio;
+
+          btn.appendChild(codeSpan);
+          btn.appendChild(portrait);
+          btn.appendChild(nameDiv);
+          btn.appendChild(moveDiv);
+          btn.appendChild(bioP);
+
+          btn.addEventListener('click', function () {
+            state.selectedRole = fighter.code;
+            updateSelectionHighlight();
+          });
+
+          el.fighterGrid.appendChild(btn);
+        });
+
+        el.spectatorBtn.innerHTML = '';
+        const spCode = document.createElement('span');
+        spCode.className = 'fighter-code';
+        spCode.textContent = SPECTATOR_CODE;
+
+        const spPortrait = document.createElement('div');
+        spPortrait.className = 'fighter-portrait';
+        spPortrait.innerHTML = SPECTATOR_SVG;
+
+        const spInfo = document.createElement('div');
+        const spName = document.createElement('div');
+        spName.className = 'fighter-name';
+        spName.textContent = 'Spectator (Non-Voting Observer)';
+        const spBio = document.createElement('p');
+        spBio.className = 'fighter-bio';
+        spBio.textContent = 'Watch the estimation arena without picking a fighter or casting votes.';
+        spInfo.appendChild(spName);
+        spInfo.appendChild(spBio);
+
+        el.spectatorBtn.appendChild(spCode);
+        el.spectatorBtn.appendChild(spPortrait);
+        el.spectatorBtn.appendChild(spInfo);
+        updateSelectionHighlight();
+      }
+
+      function updateSelectionHighlight() {
+        const cards = el.fighterGrid.querySelectorAll('.fighter-card');
+        cards.forEach(function (card) {
+          const isSelected = card.dataset.code === state.selectedRole;
+          card.classList.toggle('selected', isSelected);
+          card.setAttribute('aria-checked', String(isSelected));
+        });
+        const isSpectator = state.selectedRole === SPECTATOR_CODE;
+        el.spectatorBtn.classList.toggle('selected', isSpectator);
+        el.spectatorBtn.setAttribute('aria-checked', String(isSpectator));
+      }
+
+      function setMode(mode) {
+        state.mode = mode === 'join' ? 'join' : 'create';
+        const isCreate = state.mode === 'create';
+        el.modeCreateBtn.classList.toggle('active', isCreate);
+        el.modeCreateBtn.setAttribute('aria-selected', String(isCreate));
+        el.modeJoinBtn.classList.toggle('active', !isCreate);
+        el.modeJoinBtn.setAttribute('aria-selected', String(!isCreate));
+        el.createOptions.classList.toggle('hidden', !isCreate);
+        el.joinOptions.classList.toggle('hidden', isCreate);
+        el.submitBtn.textContent = isCreate ? 'Create Battle Room' : 'Join Battle Room';
+        setFieldError(el.roomCodeError, null);
+        setEntryError(null);
+      }
+
+      function setConnecting(isConnecting) {
+        state.connecting = isConnecting;
+        el.submitBtn.disabled = isConnecting;
+        el.connectingStatus.classList.toggle('hidden', !isConnecting);
+      }
+
+      function showView(view) {
+        state.view = view;
+        el.entryView.classList.toggle('hidden', view !== 'entry');
+        el.roomView.classList.toggle('hidden', view !== 'room');
+      }
+
+      function renderRoom() {
+        if (!state.roomState) {
+          return;
+        }
+        const roomState = state.roomState;
+        const parsed = parseDeckStage(roomState.deck);
+        const isHost = Boolean(state.myUserId && roomState.hostId === state.myUserId);
+
+        el.roomView.setAttribute('data-stage', parsed.stage);
+        el.arenaStageBadge.textContent = 'Stage: ' + parsed.stageLabel;
+        el.arenaDeckBadge.textContent = 'Deck: ' + parsed.deckLabel;
+
+        if (isHost) {
+          el.arenaRoleBadge.textContent = 'Host';
+          el.arenaRoleBadge.className = 'badge badge-host';
+          el.hostRoomCode.textContent = state.roomId || '';
+          el.hostShareLink.textContent = buildShareableUrl(global.location.href, state.roomId || '');
+          el.hostShareBox.classList.remove('hidden');
+        } else {
+          el.arenaRoleBadge.textContent = 'Participant';
+          el.arenaRoleBadge.className = 'badge';
+          el.hostShareBox.classList.add('hidden');
+        }
+
+        const users = Array.isArray(roomState.users) ? roomState.users : [];
+        el.fighterRoster.innerHTML = '';
+        el.spectatorStrip.innerHTML = '';
+
+        let fighterCount = 0;
+        let spectatorCount = 0;
+
+        users.forEach(function (user) {
+          const identity = decodeParticipantIdentity(user.name, user.id);
+          const isSelf = user.id === state.myUserId;
+          const userIsHost = user.id === roomState.hostId;
+
+          if (identity.role === 'spectator') {
+            spectatorCount += 1;
+            const pill = document.createElement('div');
+            pill.className = 'spectator-pill';
+            pill.dataset.userId = user.id;
+
+            const iconWrap = document.createElement('span');
+            iconWrap.innerHTML = SPECTATOR_SVG;
+            pill.appendChild(iconWrap);
+
+            const nameSpan = document.createElement('span');
+            nameSpan.textContent = identity.displayName;
+            pill.appendChild(nameSpan);
+
+            if (userIsHost) {
+              const hostTag = document.createElement('span');
+              hostTag.className = 'mini-tag host';
+              hostTag.textContent = 'Host';
+              pill.appendChild(hostTag);
+            }
+            if (isSelf) {
+              const youTag = document.createElement('span');
+              youTag.className = 'mini-tag you';
+              youTag.textContent = 'You';
+              pill.appendChild(youTag);
+            }
+
+            el.spectatorStrip.appendChild(pill);
+            return;
+          }
+
+          fighterCount += 1;
+          const fighter = identity.fighter;
+          const card = document.createElement('div');
+          card.className = 'participant-card' + (isSelf ? ' is-self' : '');
+          card.dataset.userId = user.id;
+          card.style.setProperty('--fighter-primary', fighter.palette.primary);
+          card.style.setProperty('--fighter-secondary', fighter.palette.secondary);
+          card.style.setProperty('--fighter-accent', fighter.palette.accent);
+
+          const avatar = document.createElement('div');
+          avatar.className = 'participant-avatar';
+          avatar.innerHTML = fighter.svg;
+
+          const info = document.createElement('div');
+          info.className = 'participant-info';
+
+          const nameDiv = document.createElement('div');
+          nameDiv.className = 'participant-name';
+          nameDiv.textContent = identity.displayName;
+
+          const roleDiv = document.createElement('div');
+          roleDiv.className = 'participant-role';
+          roleDiv.textContent = fighter.name;
+
+          const tags = document.createElement('div');
+          tags.className = 'participant-tags';
+          if (userIsHost) {
+            const hostTag = document.createElement('span');
+            hostTag.className = 'mini-tag host';
+            hostTag.textContent = 'Host';
+            tags.appendChild(hostTag);
+          }
+          if (isSelf) {
+            const youTag = document.createElement('span');
+            youTag.className = 'mini-tag you';
+            youTag.textContent = 'You';
+            tags.appendChild(youTag);
+          }
+
+          info.appendChild(nameDiv);
+          info.appendChild(roleDiv);
+          if (tags.childNodes.length > 0) {
+            info.appendChild(tags);
+          }
+
+          card.appendChild(avatar);
+          card.appendChild(info);
+          el.fighterRoster.appendChild(card);
+        });
+
+        if (fighterCount === 0) {
+          const emptyFighters = document.createElement('p');
+          emptyFighters.className = 'empty-note';
+          emptyFighters.textContent = 'Waiting for fighters to enter the arena.';
+          el.fighterRoster.appendChild(emptyFighters);
+        }
+
+        if (spectatorCount === 0) {
+          const emptySpectators = document.createElement('p');
+          emptySpectators.className = 'empty-note';
+          emptySpectators.textContent = 'No spectators in the room.';
+          el.spectatorStrip.appendChild(emptySpectators);
+        }
+      }
+
+      function closeSocketSilently() {
+        if (state.socket) {
+          const old = state.socket;
+          state.socket = null;
+          old.onopen = null;
+          old.onmessage = null;
+          old.onerror = null;
+          old.onclose = null;
+          try {
+            old.close();
+          } catch (_) {
+            /* ignore */
+          }
+        }
+      }
+
+      function connectToRoom(options) {
+        closeSocketSilently();
+        setEntryError(null);
+        setConnecting(true);
+
+        state.hasReceivedWelcome = false;
+        state.myUserId = null;
+        state.roomState = null;
+        state.roomId = options.roomId;
+
+        const wsUrl = buildWebSocketUrl(options);
+        const socket = new global.WebSocket(wsUrl);
+        state.socket = socket;
+
+        socket.onmessage = function (event) {
+          if (state.socket !== socket) {
+            return;
+          }
+          let msg;
+          try {
+            msg = JSON.parse(event.data);
+          } catch (_) {
+            return;
+          }
+
+          if (msg.type === 'welcome' && typeof msg.userId === 'string') {
+            state.hasReceivedWelcome = true;
+            state.myUserId = msg.userId;
+            return;
+          }
+
+          if (msg.type === 'state') {
+            state.roomState = msg;
+            setConnecting(false);
+            showView('room');
+            renderRoom();
+          }
+        };
+
+        socket.onclose = function () {
+          if (state.socket !== socket) {
+            return;
+          }
+          state.socket = null;
+          setConnecting(false);
+          if (!state.hasReceivedWelcome) {
+            showView('entry');
+            setEntryError('Could not join the room. The room may be full or could not be reached.');
+          }
+        };
+      }
+
+      function copyText(text, buttonEl, defaultLabel) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(function () {
+            buttonEl.textContent = 'Copied!';
+            setTimeout(function () {
+              buttonEl.textContent = defaultLabel;
+            }, 1500);
+          }).catch(function () {
+            /* clipboard unavailable */
+          });
+        }
+      }
+
+      function init() {
+        renderFighterSelection();
+        updateCharCount();
+
+        el.spectatorBtn.addEventListener('click', function () {
+          state.selectedRole = SPECTATOR_CODE;
+          updateSelectionHighlight();
+        });
+
+        el.nameInput.addEventListener('input', function () {
+          updateCharCount();
+          const check = validateDisplayName(el.nameInput.value);
+          if (check.ok || el.nameInput.value.trim().length === 0) {
+            setFieldError(el.nameError, null);
+          } else {
+            setFieldError(el.nameError, check.error);
+          }
+        });
+
+        el.roomCodeInput.addEventListener('input', function () {
+          setFieldError(el.roomCodeError, null);
+        });
+
+        el.modeCreateBtn.addEventListener('click', function () {
+          setMode('create');
+        });
+
+        el.modeJoinBtn.addEventListener('click', function () {
+          setMode('join');
+        });
+
+        el.deckOptions.querySelectorAll('.choice-btn').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            state.selectedDeck = btn.dataset.deck;
+            el.deckOptions.querySelectorAll('.choice-btn').forEach(function (other) {
+              const selected = other.dataset.deck === state.selectedDeck;
+              other.classList.toggle('selected', selected);
+              other.setAttribute('aria-checked', String(selected));
+            });
+          });
+        });
+
+        el.stageOptions.querySelectorAll('.choice-btn').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            state.selectedStage = btn.dataset.stage;
+            el.stageOptions.querySelectorAll('.choice-btn').forEach(function (other) {
+              const selected = other.dataset.stage === state.selectedStage;
+              other.classList.toggle('selected', selected);
+              other.setAttribute('aria-checked', String(selected));
+            });
+          });
+        });
+
+        el.entryForm.addEventListener('submit', function (event) {
+          event.preventDefault();
+          if (state.connecting) {
+            return;
+          }
+
+          setEntryError(null);
+          const nameCheck = validateDisplayName(el.nameInput.value);
+          if (!nameCheck.ok) {
+            setFieldError(el.nameError, nameCheck.error);
+            el.nameInput.focus();
+            return;
+          }
+          setFieldError(el.nameError, null);
+
+          if (state.mode === 'join') {
+            const codeCheck = validateRoomCode(el.roomCodeInput.value);
+            if (!codeCheck.ok) {
+              setFieldError(el.roomCodeError, codeCheck.error);
+              el.roomCodeInput.focus();
+              return;
+            }
+            setFieldError(el.roomCodeError, null);
+            connectToRoom({
+              roomId: codeCheck.normalized,
+              roleCode: state.selectedRole,
+              displayName: nameCheck.trimmed,
+              isCreate: false
+            });
+            return;
+          }
+
+          const newRoomId = generateRoomCode();
+          connectToRoom({
+            roomId: newRoomId,
+            roleCode: state.selectedRole,
+            displayName: nameCheck.trimmed,
+            isCreate: true,
+            deck: state.selectedDeck,
+            stage: state.selectedStage
+          });
+        });
+
+        el.leaveRoomBtn.addEventListener('click', function () {
+          closeSocketSilently();
+          state.hasReceivedWelcome = false;
+          state.myUserId = null;
+          state.roomState = null;
+          showView('entry');
+        });
+
+        el.copyCodeBtn.addEventListener('click', function () {
+          copyText(el.hostRoomCode.textContent, el.copyCodeBtn, 'Copy Code');
+        });
+
+        el.copyLinkBtn.addEventListener('click', function () {
+          copyText(el.hostShareLink.textContent, el.copyLinkBtn, 'Copy Link');
+        });
+
+        const urlRoomCode = readRoomCodeFromUrl(global.location.search);
+        if (urlRoomCode) {
+          el.roomCodeInput.value = urlRoomCode;
+          setMode('join');
+        } else {
+          setMode('create');
+        }
+      }
+
+      init();
+    })(typeof window !== 'undefined' ? window : globalThis);
+  </script>
+</body>
+</html>
