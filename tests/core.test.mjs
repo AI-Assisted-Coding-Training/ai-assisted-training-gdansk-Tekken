@@ -726,3 +726,99 @@ test('2.1 clash stage and settled corner DOM hooks and CSS animations exist with
   assert.doesNotMatch(htmlSource, /<script[^>]+src=/i);
   assert.doesNotMatch(htmlSource, /<link[^>]+href=/i);
 });
+
+test('1.1 createRevealSnapshot freezes votes/users keyed by userId and isolates from later mutations', () => {
+  const users = [
+    { id: 'u-1', name: '01|Alex', hasVoted: true },
+    { id: 'u-2', name: '02|Alex', hasVoted: true }
+  ];
+  const votes = { 'u-1': '1', 'u-2': '13' };
+
+  const snapshot = core.createRevealSnapshot('fib:dojo', users, votes);
+  assert.equal(snapshot.isDisagreement, true);
+  assert.ok(snapshot.plan);
+  assert.equal(snapshot.plan.left.champion.userId, 'u-1');
+  assert.equal(snapshot.plan.right.champion.userId, 'u-2');
+  assert.equal(Object.isFrozen(snapshot), true);
+  assert.equal(Object.isFrozen(snapshot.votes), true);
+  assert.equal(Object.isFrozen(snapshot.users), true);
+
+  // Mutating original inputs must not affect the frozen snapshot
+  users.push({ id: 'u-3', name: '03|Late', hasVoted: false });
+  votes['u-1'] = '21';
+  assert.equal(snapshot.users.length, 2);
+  assert.equal(snapshot.votes['u-1'], '1');
+  assert.equal(snapshot.votes['u-2'], '13');
+
+  // Consensus and single-voter snapshots are not disagreements
+  const consensusSnap = core.createRevealSnapshot('fib:dojo', users.slice(0, 2), { 'u-1': '5', 'u-2': '5' });
+  assert.equal(consensusSnap.isDisagreement, false);
+  assert.equal(consensusSnap.plan, null);
+
+  const singleSnap = core.createRevealSnapshot('fib:dojo', users.slice(0, 1), { 'u-1': '8' });
+  assert.equal(singleSnap.isDisagreement, false);
+  assert.equal(singleSnap.plan, null);
+});
+
+test('1.1 resolveRevealPresentation handles normal, reduced-motion, and non-disagreement rounds', () => {
+  const users = [
+    { id: 'u-1', name: '01|Ada', hasVoted: true },
+    { id: 'u-2', name: '02|Ben', hasVoted: true }
+  ];
+  const disagreement = core.createRevealSnapshot('fib:dojo', users, { 'u-1': '2', 'u-2': '8' });
+  const consensus = core.createRevealSnapshot('fib:dojo', users, { 'u-1': '5', 'u-2': '5' });
+
+  assert.equal(core.resolveRevealPresentation(disagreement, false), 'play-clash');
+  assert.equal(core.resolveRevealPresentation(disagreement, true), 'immediate-scorecard');
+  assert.equal(core.resolveRevealPresentation(consensus, false), 'scorecard-only');
+  assert.equal(core.resolveRevealPresentation(consensus, true), 'scorecard-only');
+  assert.equal(core.resolveRevealPresentation(null, false), 'scorecard-only');
+});
+
+test('1.1 debate timer helpers enforce 60s start, single-start guard, 1s ticks, and clean stop at zero', () => {
+  const users = [
+    { id: 'u-1', name: '01|Ada', hasVoted: true },
+    { id: 'u-2', name: '02|Ben', hasVoted: true }
+  ];
+  const disagreement = core.createRevealSnapshot('fib:dojo', users, { 'u-1': '1', 'u-2': '8' });
+  const consensus = core.createRevealSnapshot('fib:dojo', users, { 'u-1': '5', 'u-2': '5' });
+
+  assert.equal(core.DEBATE_DURATION_SECONDS, 60);
+  assert.equal(core.shouldStartDebateTimer(disagreement, { status: 'idle' }), true);
+  assert.equal(core.shouldStartDebateTimer(disagreement, { status: 'running' }), false);
+  assert.equal(core.shouldStartDebateTimer(disagreement, { status: 'expired' }), false);
+  assert.equal(core.shouldStartDebateTimer(consensus, { status: 'idle' }), false);
+
+  const t0 = 1_000_000;
+  const started = core.createDebateTimerState(t0);
+  assert.equal(started.status, 'running');
+  assert.equal(started.remainingSeconds, 60);
+  assert.equal(started.endsAt, t0 + 60_000);
+
+  const after1s = core.tickDebateTimer(started, t0 + 1000);
+  assert.equal(after1s.status, 'running');
+  assert.equal(after1s.remainingSeconds, 59);
+
+  const after59s = core.tickDebateTimer(started, t0 + 59_000);
+  assert.equal(after59s.status, 'running');
+  assert.equal(after59s.remainingSeconds, 1);
+
+  const atZero = core.tickDebateTimer(started, t0 + 60_000);
+  assert.equal(atZero.status, 'expired');
+  assert.equal(atZero.remainingSeconds, 0);
+
+  // Ticking past zero stays expired at 0
+  const pastZero = core.tickDebateTimer(atZero, t0 + 75_000);
+  assert.equal(pastZero.status, 'expired');
+  assert.equal(pastZero.remainingSeconds, 0);
+});
+
+test('2.1 fight controls, debate timer, and reduced-motion DOM hooks exist in index.html', () => {
+  assert.match(htmlSource, /id="skip-fight-btn"/);
+  assert.match(htmlSource, /id="debate-bar"/);
+  assert.match(htmlSource, /id="debate-prompt"/);
+  assert.match(htmlSource, /DEFEND YOUR ESTIMATE!/);
+  assert.match(htmlSource, /id="debate-timer"/);
+  assert.match(htmlSource, /id="replay-fight-btn"/);
+  assert.match(htmlSource, /prefers-reduced-motion: reduce/);
+});

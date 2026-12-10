@@ -1718,3 +1718,364 @@ test('4.1 live backend 4-tab E2E: identical deterministic clash across Host, 2 P
     await specTab.close().catch(() => {});
   }
 });
+
+test('5.1 fight controls: Skip Fight, Replay, repeated Replay/Skip without timer stacking, late joiner snapshot isolation, debate timer countdown & zero state, consensus/single-voter exclusion, and Reset cancellation', async () => {
+  const page = await openTab(chrome.debugPort);
+  try {
+    await page.navigate(`${baseUrl}?room=ctrl-5101`, MOCK_WS_INIT_SCRIPT);
+
+    const flow = await page.eval(`(async () => {
+      document.getElementById('display-name-input').value = 'Host';
+      document.getElementById('entry-form').dispatchEvent(new Event('submit', { cancelable: true }));
+      const ws = window.__mockSockets[0];
+      ws.emitMessage({ type: 'welcome', userId: 'u-1' });
+
+      const baseUsers = [
+        { id: 'u-1', name: '01|Host', hasVoted: true },
+        { id: 'u-2', name: '02|Beta', hasVoted: true }
+      ];
+
+      // 1. Consensus round -> no debate timer, no Replay button
+      ws.emitMessage({ type: 'state', hostId: 'u-1', revealed: false, deck: 'fib:dojo', users: baseUsers, votes: null });
+      ws.emitMessage({ type: 'state', hostId: 'u-1', revealed: true, deck: 'fib:dojo', users: baseUsers, votes: { 'u-1': '5', 'u-2': '5' } });
+      const consensusDebateHidden = document.getElementById('debate-bar').classList.contains('hidden');
+      const consensusReplayHidden = document.getElementById('replay-fight-btn').classList.contains('hidden');
+
+      // 2. Single-voter round -> no debate timer, no Replay button
+      ws.emitMessage({ type: 'state', hostId: 'u-1', revealed: false, deck: 'fib:dojo', users: baseUsers.slice(0, 1), votes: null });
+      ws.emitMessage({ type: 'state', hostId: 'u-1', revealed: true, deck: 'fib:dojo', users: baseUsers.slice(0, 1), votes: { 'u-1': '8' } });
+      const singleDebateHidden = document.getElementById('debate-bar').classList.contains('hidden');
+
+      // 3. Disagreement round -> clash plays with prominent Skip Fight button
+      ws.emitMessage({ type: 'state', hostId: 'u-1', revealed: false, deck: 'fib:dojo', users: baseUsers, votes: null });
+      const sentBeforeReveal = ws.sent.length;
+      ws.emitMessage({ type: 'state', hostId: 'u-1', revealed: true, deck: 'fib:dojo', users: baseUsers, votes: { 'u-1': '1', 'u-2': '21' } });
+
+      const clashVisible = !document.getElementById('clash-stage').classList.contains('hidden');
+      const skipVisible = !document.getElementById('skip-fight-btn').classList.contains('hidden');
+      const initialSeed = document.getElementById('clash-stage').dataset.seed;
+      const initialLeft = document.getElementById('clash-left-corner').dataset.userId;
+      const initialRight = document.getElementById('clash-right-corner').dataset.userId;
+
+      // Late joiner state broadcast mid-clash must NOT restart or change clash
+      ws.emitMessage({
+        type: 'state',
+        hostId: 'u-1',
+        revealed: true,
+        deck: 'fib:dojo',
+        users: [...baseUsers, { id: 'u-3', name: '03|LateJoiner', hasVoted: false }],
+        votes: { 'u-1': '1', 'u-2': '21' }
+      });
+      const stillPlayingAfterLateJoin = !document.getElementById('clash-stage').classList.contains('hidden') &&
+        document.getElementById('clash-stage').dataset.seed === initialSeed;
+
+      // Press Skip Fight -> ends immediately, shows scorecard, idle stances, defend prompt, 60s timer, Replay button, sends NO ws messages
+      document.getElementById('skip-fight-btn').click();
+      const afterSkipClashHidden = document.getElementById('clash-stage').classList.contains('hidden');
+      const afterSkipScorecardVisible = !document.getElementById('scorecard-panel').classList.contains('hidden');
+      const afterSkipDebateVisible = !document.getElementById('debate-bar').classList.contains('hidden');
+      const afterSkipPrompt = document.getElementById('debate-prompt').textContent;
+      const afterSkipTimerVal = document.getElementById('debate-timer-value').textContent;
+      const afterSkipReplayVisible = !document.getElementById('replay-fight-btn').classList.contains('hidden');
+      const afterSkipCorners = [...document.querySelectorAll('#clash-settled-corners .settled-corner-card')].map((c) => c.dataset.stance);
+      const votesBeforeReplay = [...document.querySelectorAll('#scorecard-list .scorecard-entry')].map((r) => ({
+        id: r.dataset.userId,
+        vote: r.querySelector('.scorecard-vote').textContent
+      }));
+      const sentAfterSkip = ws.sent.length;
+
+      // Press Replay repeatedly, then Skip Fight mid-replay -> same fighters & seed, votes unchanged, no extra messages
+      document.getElementById('replay-fight-btn').click();
+      document.getElementById('replay-fight-btn').click();
+      const replayVisible = !document.getElementById('clash-stage').classList.contains('hidden');
+      const replaySeed = document.getElementById('clash-stage').dataset.seed;
+      const replayLeft = document.getElementById('clash-left-corner').dataset.userId;
+      const replayRight = document.getElementById('clash-right-corner').dataset.userId;
+
+      document.getElementById('skip-fight-btn').click();
+      const votesAfterReplaySkip = [...document.querySelectorAll('#scorecard-list .scorecard-entry')].map((r) => ({
+        id: r.dataset.userId,
+        vote: r.querySelector('.scorecard-vote').textContent
+      }));
+
+      // Wait ~1150ms to confirm debate timer counts down
+      await new Promise((r) => setTimeout(r, 1150));
+      const timerAfterOneSec = document.getElementById('debate-timer-value').textContent;
+
+      // Host Reset during debate timer stops timer and hides debate bar + Replay button
+      ws.emitMessage({ type: 'state', hostId: 'u-1', revealed: false, deck: 'fib:dojo', users: baseUsers, votes: null });
+      const debateHiddenAfterReset = document.getElementById('debate-bar').classList.contains('hidden');
+      const replayHiddenAfterReset = document.getElementById('replay-fight-btn').classList.contains('hidden');
+
+      return {
+        consensusDebateHidden,
+        consensusReplayHidden,
+        singleDebateHidden,
+        clashVisible,
+        skipVisible,
+        stillPlayingAfterLateJoin,
+        afterSkipClashHidden,
+        afterSkipScorecardVisible,
+        afterSkipDebateVisible,
+        afterSkipPrompt,
+        afterSkipTimerVal,
+        afterSkipReplayVisible,
+        afterSkipCorners,
+        votesBeforeReplay,
+        votesAfterReplaySkip,
+        sentDelta: sentAfterSkip - sentBeforeReveal,
+        replayVisible,
+        replayMatches: replaySeed === initialSeed && replayLeft === initialLeft && replayRight === initialRight,
+        timerAfterOneSec,
+        debateHiddenAfterReset,
+        replayHiddenAfterReset
+      };
+    })()`);
+
+    assert.equal(flow.consensusDebateHidden, true);
+    assert.equal(flow.consensusReplayHidden, true);
+    assert.equal(flow.singleDebateHidden, true);
+    assert.equal(flow.clashVisible, true);
+    assert.equal(flow.skipVisible, true);
+    assert.equal(flow.stillPlayingAfterLateJoin, true);
+    assert.equal(flow.afterSkipClashHidden, true);
+    assert.equal(flow.afterSkipScorecardVisible, true);
+    assert.equal(flow.afterSkipDebateVisible, true);
+    assert.equal(flow.afterSkipPrompt, 'DEFEND YOUR ESTIMATE!');
+    assert.equal(flow.afterSkipTimerVal, '60s');
+    assert.equal(flow.afterSkipReplayVisible, true);
+    assert.deepEqual(flow.afterSkipCorners, ['idle', 'idle']);
+    assert.deepEqual(flow.votesAfterReplaySkip, flow.votesBeforeReplay);
+    assert.equal(flow.sentDelta, 0);
+    assert.equal(flow.replayVisible, true);
+    assert.equal(flow.replayMatches, true);
+    assert.ok(flow.timerAfterOneSec === '59s' || flow.timerAfterOneSec === '58s', `Expected countdown < 60s, got ${flow.timerAfterOneSec}`);
+    assert.equal(flow.debateHiddenAfterReset, true);
+    assert.equal(flow.replayHiddenAfterReset, true);
+    assert.equal(page.consoleErrors.length, 0);
+  } finally {
+    await page.close();
+  }
+});
+
+test('5.1 reduced motion: skips clash on reveal with highlighted outliers, defend prompt, and debate timer; live toggle mid-clash settles cleanly', async () => {
+  const page = await openTab(chrome.debugPort);
+  try {
+    await page.send('Emulation.setEmulatedMedia', {
+      features: [{ name: 'prefers-reduced-motion', value: 'reduce' }]
+    });
+    await page.navigate(`${baseUrl}?room=redm-5102`, MOCK_WS_INIT_SCRIPT);
+
+    const onLoadReduced = await page.eval(`(() => {
+      document.getElementById('display-name-input').value = 'Host';
+      document.getElementById('entry-form').dispatchEvent(new Event('submit', { cancelable: true }));
+      const ws = window.__mockSockets[0];
+      ws.emitMessage({ type: 'welcome', userId: 'u-1' });
+      const users = [
+        { id: 'u-1', name: '01|Host', hasVoted: true },
+        { id: 'u-2', name: '02|Beta', hasVoted: true }
+      ];
+      ws.emitMessage({ type: 'state', hostId: 'u-1', revealed: false, deck: 'fib:dojo', users, votes: null });
+      ws.emitMessage({ type: 'state', hostId: 'u-1', revealed: true, deck: 'fib:dojo', users, votes: { 'u-1': '1', 'u-2': '21' } });
+
+      return {
+        clashHidden: document.getElementById('clash-stage').classList.contains('hidden'),
+        scorecardVisible: !document.getElementById('scorecard-panel').classList.contains('hidden'),
+        lowOutlierCount: document.querySelectorAll('#scorecard-list .scorecard-entry.is-outlier-low').length,
+        highOutlierCount: document.querySelectorAll('#scorecard-list .scorecard-entry.is-outlier-high').length,
+        settledCornersCount: document.querySelectorAll('#clash-settled-corners .settled-corner-card').length,
+        debateVisible: !document.getElementById('debate-bar').classList.contains('hidden'),
+        debatePrompt: document.getElementById('debate-prompt').textContent,
+        debateTimer: document.getElementById('debate-timer-value').textContent
+      };
+    })()`);
+
+    assert.equal(onLoadReduced.clashHidden, true);
+    assert.equal(onLoadReduced.scorecardVisible, true);
+    assert.equal(onLoadReduced.lowOutlierCount, 1);
+    assert.equal(onLoadReduced.highOutlierCount, 1);
+    assert.equal(onLoadReduced.settledCornersCount, 2);
+    assert.equal(onLoadReduced.debateVisible, true);
+    assert.equal(onLoadReduced.debatePrompt, 'DEFEND YOUR ESTIMATE!');
+    assert.equal(onLoadReduced.debateTimer, '60s');
+
+    // Now disable reduced motion, start a new clash, then toggle reduced motion ON mid-clash
+    await page.send('Emulation.setEmulatedMedia', {
+      features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }]
+    });
+
+    const clashStarted = await page.eval(`(() => {
+      const ws = window.__mockSockets[0];
+      const users = [
+        { id: 'u-1', name: '01|Host', hasVoted: true },
+        { id: 'u-2', name: '02|Beta', hasVoted: true }
+      ];
+      ws.emitMessage({ type: 'state', hostId: 'u-1', revealed: false, deck: 'fib:dojo', users, votes: null });
+      ws.emitMessage({ type: 'state', hostId: 'u-1', revealed: true, deck: 'fib:dojo', users, votes: { 'u-1': '1', 'u-2': '13' } });
+      return {
+        clashVisible: !document.getElementById('clash-stage').classList.contains('hidden'),
+        scorecardHidden: document.getElementById('scorecard-panel').classList.contains('hidden')
+      };
+    })()`);
+
+    assert.equal(clashStarted.clashVisible, true);
+    assert.equal(clashStarted.scorecardHidden, true);
+
+    await page.send('Emulation.setEmulatedMedia', {
+      features: [{ name: 'prefers-reduced-motion', value: 'reduce' }]
+    });
+
+    const afterMidClashToggle = await page.waitFor(() =>
+      page.eval(`(() => {
+        const clashHidden = document.getElementById('clash-stage').classList.contains('hidden');
+        const scorecardVisible = !document.getElementById('scorecard-panel').classList.contains('hidden');
+        if (!clashHidden || !scorecardVisible) return false;
+        return {
+          clashHidden,
+          scorecardVisible,
+          debateVisible: !document.getElementById('debate-bar').classList.contains('hidden')
+        };
+      })()`),
+      2000
+    );
+
+    assert.equal(afterMidClashToggle.clashHidden, true);
+    assert.equal(afterMidClashToggle.scorecardVisible, true);
+    assert.equal(afterMidClashToggle.debateVisible, true);
+    assert.equal(page.consoleErrors.length, 0);
+  } finally {
+    await page.close();
+  }
+});
+
+test('5.1 debate timer stops at zero with TIME\'S UP! without sending reset or locking Host controls', async () => {
+  const page = await openTab(chrome.debugPort);
+  try {
+    // Fast-forward Date.now() by 59s after debate timer starts so we verify real interval transition to 0
+    await page.navigate(`${baseUrl}?room=timer-5103`, MOCK_WS_INIT_SCRIPT);
+
+    const expired = await page.eval(`(async () => {
+      document.getElementById('display-name-input').value = 'Host';
+      document.getElementById('entry-form').dispatchEvent(new Event('submit', { cancelable: true }));
+      const ws = window.__mockSockets[0];
+      ws.emitMessage({ type: 'welcome', userId: 'u-1' });
+      const users = [
+        { id: 'u-1', name: '01|Host', hasVoted: true },
+        { id: 'u-2', name: '02|Beta', hasVoted: true }
+      ];
+      ws.emitMessage({ type: 'state', hostId: 'u-1', revealed: false, deck: 'fib:dojo', users, votes: null });
+      ws.emitMessage({ type: 'state', hostId: 'u-1', revealed: true, deck: 'fib:dojo', users, votes: { 'u-1': '1', 'u-2': '21' } });
+
+      // Skip fight so 60s debate timer starts
+      document.getElementById('skip-fight-btn').click();
+      const sentBeforeExpiry = ws.sent.length;
+
+      // Advance Date.now by 61 seconds so the next 1s interval tick hits 0
+      const realNow = Date.now.bind(Date);
+      Date.now = () => realNow() + 61000;
+      await new Promise((r) => setTimeout(r, 1150));
+      Date.now = realNow;
+
+      return {
+        status: document.getElementById('debate-timer').dataset.status,
+        label: document.getElementById('debate-timer-label').textContent,
+        value: document.getElementById('debate-timer-value').textContent,
+        resetBtnDisabled: document.getElementById('reset-btn').disabled,
+        sentDelta: ws.sent.length - sentBeforeExpiry
+      };
+    })()`);
+
+    assert.equal(expired.status, 'expired');
+    assert.equal(expired.label, "TIME'S UP!");
+    assert.equal(expired.value, '0s');
+    assert.equal(expired.resetBtnDisabled, false);
+    assert.equal(expired.sentDelta, 0);
+    assert.equal(page.consoleErrors.length, 0);
+  } finally {
+    await page.close();
+  }
+});
+
+test('5.2 live backend 3-tab E2E: local Skip Fight in one tab while another keeps playing, Replay, and Reset cancellation', async () => {
+  const hostTab = await openTab(chrome.debugPort);
+  const p1Tab = await openTab(chrome.debugPort);
+  const rmTab = await openTab(chrome.debugPort);
+
+  try {
+    await rmTab.send('Emulation.setEmulatedMedia', {
+      features: [{ name: 'prefers-reduced-motion', value: 'reduce' }]
+    });
+
+    await hostTab.navigate(baseUrl);
+    await hostTab.eval(`(() => {
+      document.getElementById('display-name-input').value = 'Host';
+      document.getElementById('entry-form').dispatchEvent(new Event('submit', { cancelable: true }));
+    })()`);
+    const shareLink = await hostTab.waitFor(() =>
+      hostTab.eval(`!document.getElementById('room-view').classList.contains('hidden') && document.getElementById('host-share-link').textContent`)
+    );
+
+    await p1Tab.navigate(shareLink);
+    await p1Tab.eval(`(() => {
+      document.getElementById('display-name-input').value = 'Ada';
+      document.querySelector('#fighter-grid [data-code="02"]').click();
+      document.getElementById('entry-form').dispatchEvent(new Event('submit', { cancelable: true }));
+    })()`);
+
+    await rmTab.navigate(shareLink);
+    await rmTab.eval(`(() => {
+      document.getElementById('spectator-btn').click();
+      document.getElementById('display-name-input').value = 'ReducedSpec';
+      document.getElementById('entry-form').dispatchEvent(new Event('submit', { cancelable: true }));
+    })()`);
+
+    await hostTab.waitFor(() =>
+      hostTab.eval(`document.querySelectorAll('#fighter-roster .participant-card').length === 2 && document.querySelectorAll('#spectator-strip .spectator-pill').length === 1`)
+    );
+
+    await hostTab.eval(`document.querySelector('#voting-deck [data-card="1"]').click()`);
+    await p1Tab.eval(`document.querySelector('#voting-deck [data-card="21"]').click()`);
+    await hostTab.waitFor(() =>
+      hostTab.eval(`document.querySelectorAll('#fighter-roster .participant-card.is-ready').length === 2`)
+    );
+
+    await hostTab.eval(`document.getElementById('reveal-btn').click()`);
+
+    // Wait for clash to start on hostTab & p1Tab, while rmTab goes straight to scorecard with debate bar
+    await Promise.all([
+      hostTab.waitFor(() => hostTab.eval(`!document.getElementById('clash-stage').classList.contains('hidden')`)),
+      p1Tab.waitFor(() => p1Tab.eval(`!document.getElementById('clash-stage').classList.contains('hidden')`)),
+      rmTab.waitFor(() => rmTab.eval(`!document.getElementById('scorecard-panel').classList.contains('hidden') && !document.getElementById('debate-bar').classList.contains('hidden')`))
+    ]);
+
+    // Skip Fight in p1Tab only -> p1Tab shows scorecard immediately while hostTab is still playing
+    await p1Tab.eval(`document.getElementById('skip-fight-btn').click()`);
+    const p1Skipped = await p1Tab.eval(`({
+      clashHidden: document.getElementById('clash-stage').classList.contains('hidden'),
+      scorecardVisible: !document.getElementById('scorecard-panel').classList.contains('hidden'),
+      debateVisible: !document.getElementById('debate-bar').classList.contains('hidden'),
+      replayVisible: !document.getElementById('replay-fight-btn').classList.contains('hidden')
+    })`);
+    assert.equal(p1Skipped.clashHidden, true);
+    assert.equal(p1Skipped.scorecardVisible, true);
+    assert.equal(p1Skipped.debateVisible, true);
+    assert.equal(p1Skipped.replayVisible, true);
+
+    // Wait for hostTab to finish naturally, then Host presses Reset -> debate bar & Replay disappear everywhere
+    await hostTab.waitFor(() => hostTab.eval(`!document.getElementById('scorecard-panel').classList.contains('hidden')`), 5000);
+    await hostTab.eval(`document.getElementById('reset-btn').click()`);
+    await Promise.all([
+      hostTab.waitFor(() => hostTab.eval(`document.getElementById('debate-bar').classList.contains('hidden')`)),
+      p1Tab.waitFor(() => p1Tab.eval(`document.getElementById('debate-bar').classList.contains('hidden')`)),
+      rmTab.waitFor(() => rmTab.eval(`document.getElementById('debate-bar').classList.contains('hidden')`))
+    ]);
+
+    assert.equal(hostTab.consoleErrors.length, 0);
+    assert.equal(p1Tab.consoleErrors.length, 0);
+    assert.equal(rmTab.consoleErrors.length, 0);
+  } finally {
+    await hostTab.close().catch(() => {});
+    await p1Tab.close().catch(() => {});
+    await rmTab.close().catch(() => {});
+  }
+});
