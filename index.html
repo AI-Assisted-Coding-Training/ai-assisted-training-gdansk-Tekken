@@ -1184,6 +1184,432 @@
         animation: pb-callout-pop 180ms cubic-bezier(0.23, 1, 0.32, 1);
       }
     }
+
+    /* === Outlier Clash Stage === */
+    .clash-stage {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      gap: 0.875rem;
+      padding-block: 1rem;
+      padding-inline: 1rem;
+      border-radius: var(--radius-lg);
+      background:
+        radial-gradient(circle at 50% 45%, var(--stage-glow), transparent 62%),
+        linear-gradient(155deg, var(--stage-bg-1), var(--stage-bg-2));
+      border: 2px solid color-mix(in oklch, var(--accent-gold) 65%, transparent);
+      box-shadow: var(--shadow-card);
+      overflow: clip;
+      transform-origin: center center;
+    }
+
+    .clash-stage[data-intensity="minor"] {
+      border-color: color-mix(in oklch, var(--accent-cyan) 70%, transparent);
+    }
+
+    .clash-stage[data-intensity="counter"] {
+      border-color: color-mix(in oklch, var(--accent-amber) 78%, transparent);
+    }
+
+    .clash-stage[data-intensity="critical"] {
+      border-color: color-mix(in oklch, var(--accent-crimson) 84%, transparent);
+    }
+
+    .clash-stage[data-intensity="counter"][data-beat="strike"] {
+      animation: clash-screen-shake 420ms var(--ease-out) 2;
+    }
+
+    .clash-stage[data-intensity="critical"][data-beat="strike"] {
+      animation: clash-ko-zoom 950ms var(--ease-out) both;
+    }
+
+    .clash-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      z-index: 2;
+    }
+
+    .clash-callout-group {
+      display: flex;
+      flex-direction: column;
+      gap: 0.15rem;
+    }
+
+    .clash-intensity-label {
+      margin-block: 0;
+      font-family: var(--font-display);
+      font-size: clamp(1.35rem, 1rem + 1.5vw, 2rem);
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--accent-gold);
+      line-height: 1.05;
+    }
+
+    .clash-stage[data-intensity="minor"] .clash-intensity-label {
+      color: var(--accent-cyan);
+    }
+
+    .clash-stage[data-intensity="counter"] .clash-intensity-label {
+      color: var(--accent-amber);
+    }
+
+    .clash-stage[data-intensity="critical"] .clash-intensity-label {
+      color: var(--accent-crimson);
+    }
+
+    .clash-intensity-subtitle {
+      margin-block: 0;
+      font-size: 0.84rem;
+      color: var(--text-secondary);
+    }
+
+    .clash-signature-banner {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.625rem;
+      padding-block: 0.5rem;
+      padding-inline: 0.875rem;
+      border-radius: var(--radius-sm);
+      background: linear-gradient(
+        90deg,
+        color-mix(in oklch, var(--accent-crimson) 32%, var(--bg-base)),
+        color-mix(in oklch, var(--accent-gold) 28%, var(--bg-base)),
+        color-mix(in oklch, var(--accent-crimson) 32%, var(--bg-base))
+      );
+      border: 1px solid color-mix(in oklch, var(--accent-gold) 72%, transparent);
+      font-family: var(--font-display);
+      font-size: clamp(0.95rem, 0.82rem + 0.65vw, 1.25rem);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-primary);
+      animation: clash-banner-slam 420ms var(--ease-out) both;
+      z-index: 3;
+    }
+
+    .clash-ring {
+      position: relative;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+      align-items: center;
+      gap: clamp(0.5rem, 0.35rem + 1vw, 1.15rem);
+      padding-block: 0.5rem;
+    }
+
+    .clash-corner {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+      padding-block: 0.75rem;
+      padding-inline: 0.75rem;
+      border-radius: var(--radius-md);
+      background: color-mix(in oklch, var(--bg-base) 76%, transparent);
+      border: 2px solid color-mix(in oklch, var(--fighter-primary, var(--accent-cyan)) 60%, transparent);
+      transform-origin: center center;
+    }
+
+    .clash-corner.is-left {
+      align-items: flex-start;
+      text-align: start;
+    }
+
+    .clash-corner.is-right {
+      align-items: flex-end;
+      text-align: end;
+    }
+
+    .clash-hp-track {
+      inline-size: 100%;
+      block-size: 0.55rem;
+      border-radius: 999px;
+      background: color-mix(in oklch, oklch(1 0 none) 12%, transparent);
+      overflow: clip;
+    }
+
+    .clash-hp-fill {
+      inline-size: 100%;
+      block-size: 100%;
+      border-radius: inherit;
+      background: linear-gradient(90deg, var(--accent-emerald), var(--accent-gold));
+      transform-origin: left center;
+      transition: transform 320ms var(--ease-out);
+    }
+
+    .clash-corner.is-right .clash-hp-fill {
+      transform-origin: right center;
+    }
+
+    .clash-stage[data-intensity="minor"][data-beat="strike"] .clash-corner.is-defender .clash-hp-fill,
+    .clash-stage[data-intensity="minor"][data-beat="finish"] .clash-corner.is-defender .clash-hp-fill {
+      transform: scaleX(0.84);
+    }
+
+    .clash-stage[data-intensity="counter"][data-beat="strike"] .clash-corner.is-defender .clash-hp-fill,
+    .clash-stage[data-intensity="counter"][data-beat="finish"] .clash-corner.is-defender .clash-hp-fill {
+      transform: scaleX(0.52);
+    }
+
+    .clash-stage[data-intensity="critical"][data-beat="strike"] .clash-corner.is-defender .clash-hp-fill,
+    .clash-stage[data-intensity="critical"][data-beat="finish"] .clash-corner.is-defender .clash-hp-fill {
+      transform: scaleX(0.08);
+      background: linear-gradient(90deg, var(--accent-crimson), var(--accent-amber));
+    }
+
+    .clash-fighter-row {
+      display: flex;
+      align-items: center;
+      gap: 0.625rem;
+      inline-size: 100%;
+    }
+
+    .clash-corner.is-right .clash-fighter-row {
+      flex-direction: row-reverse;
+    }
+
+    .clash-avatar {
+      flex: none;
+      inline-size: clamp(3.5rem, 2.8rem + 2.5vw, 4.75rem);
+      block-size: clamp(3.5rem, 2.8rem + 2.5vw, 4.75rem);
+      border-radius: var(--radius-md);
+      background: color-mix(in oklch, var(--fighter-secondary, var(--bg-panel)) 75%, transparent);
+      border: 2px solid var(--fighter-primary, var(--accent-cyan));
+      overflow: clip;
+      display: grid;
+      place-items: center;
+    }
+
+    .clash-avatar img,
+    .clash-avatar svg {
+      inline-size: 100%;
+      block-size: 100%;
+      object-fit: cover;
+    }
+
+    .clash-corner.is-right .clash-avatar img,
+    .clash-corner.is-right .clash-avatar svg {
+      transform: scaleX(-1);
+    }
+
+    .clash-fighter-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 0.15rem;
+      min-inline-size: 0;
+      flex: 1;
+    }
+
+    .clash-corner-label {
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    .clash-player-name {
+      font-weight: 800;
+      font-size: 0.98rem;
+      white-space: nowrap;
+      overflow: clip;
+      text-overflow: ellipsis;
+    }
+
+    .clash-fighter-name {
+      font-size: 0.8rem;
+      color: var(--text-secondary);
+      white-space: nowrap;
+      overflow: clip;
+      text-overflow: ellipsis;
+    }
+
+    .clash-estimate-card {
+      flex: none;
+      min-inline-size: 2.75rem;
+      padding-block: 0.35rem;
+      padding-inline: 0.6rem;
+      border-radius: var(--radius-sm);
+      font-family: var(--font-display);
+      font-size: 1.35rem;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      text-align: center;
+      background: color-mix(in oklch, var(--accent-gold) 22%, var(--bg-base));
+      border: 2px solid var(--accent-gold);
+      color: var(--accent-gold);
+    }
+
+    .clash-ally-badge {
+      display: inline-flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.3rem;
+      padding-block: 0.25rem;
+      padding-inline: 0.55rem;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 600;
+      background: color-mix(in oklch, var(--accent-cyan) 18%, var(--bg-base));
+      border: 1px solid color-mix(in oklch, var(--accent-cyan) 48%, transparent);
+      color: var(--text-primary);
+    }
+
+    .clash-center {
+      position: relative;
+      display: grid;
+      place-items: center;
+      min-inline-size: 3.5rem;
+      min-block-size: 3.5rem;
+    }
+
+    .clash-vs-badge {
+      font-family: var(--font-display);
+      font-size: clamp(1.3rem, 1rem + 1.4vw, 1.9rem);
+      color: var(--accent-gold);
+      letter-spacing: 0.08em;
+      z-index: 2;
+    }
+
+    .clash-sparks {
+      position: absolute;
+      inset: -1rem;
+      border-radius: 50%;
+      pointer-events: none;
+      opacity: 0;
+      background:
+        radial-gradient(circle, oklch(0.96 0.14 95) 0%, color-mix(in oklch, var(--accent-amber) 75%, transparent) 30%, transparent 68%);
+    }
+
+    .clash-stage[data-intensity="counter"][data-beat="strike"] .clash-sparks,
+    .clash-stage[data-intensity="critical"][data-beat="strike"] .clash-sparks {
+      animation: clash-spark-burst 550ms var(--ease-out) 2;
+    }
+
+    .clash-ko-callout {
+      position: absolute;
+      padding-block: 0.2rem;
+      padding-inline: 0.6rem;
+      border-radius: var(--radius-sm);
+      background: var(--accent-crimson);
+      color: oklch(0.98 0.005 none);
+      font-family: var(--font-display);
+      font-size: 1.25rem;
+      letter-spacing: 0.1em;
+      z-index: 4;
+      animation: clash-banner-slam 360ms var(--ease-out) both;
+    }
+
+    .clash-stage[data-beat="strike"] .clash-corner.is-left.is-attacker {
+      animation: clash-lunge-left 480ms var(--ease-out);
+    }
+
+    .clash-stage[data-beat="strike"] .clash-corner.is-right.is-attacker {
+      animation: clash-lunge-right 480ms var(--ease-out);
+    }
+
+    .clash-stage[data-beat="strike"] .clash-corner.is-defender {
+      animation: clash-hit-recoil 420ms var(--ease-out);
+    }
+
+    /* === Post-Clash Settled Idle Stances === */
+    .clash-settled-corners {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+      gap: 0.75rem;
+    }
+
+    .settled-corner-card {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      padding-block: 0.625rem;
+      padding-inline: 0.75rem;
+      border-radius: var(--radius-md);
+      background: color-mix(in oklch, var(--bg-base) 82%, transparent);
+      border: 2px solid color-mix(in oklch, var(--fighter-primary, var(--accent-cyan)) 55%, transparent);
+    }
+
+    .settled-corner-fighter {
+      display: flex;
+      align-items: center;
+      gap: 0.625rem;
+      min-inline-size: 0;
+    }
+
+    .settled-corner-avatar {
+      flex: none;
+      inline-size: 3rem;
+      block-size: 3rem;
+      border-radius: var(--radius-sm);
+      border: 2px solid var(--fighter-primary, var(--accent-cyan));
+      overflow: clip;
+      animation: clash-idle-stance 1.8s var(--ease-in-out) infinite;
+    }
+
+    .settled-corner-avatar img,
+    .settled-corner-avatar svg {
+      inline-size: 100%;
+      block-size: 100%;
+      object-fit: cover;
+    }
+
+    .settled-corner-card.is-right .settled-corner-avatar img,
+    .settled-corner-card.is-right .settled-corner-avatar svg {
+      transform: scaleX(-1);
+    }
+
+    @keyframes clash-lunge-left {
+      0% { transform: translateX(0); }
+      40% { transform: translateX(1.25rem) scale(1.04); }
+      100% { transform: translateX(0); }
+    }
+
+    @keyframes clash-lunge-right {
+      0% { transform: translateX(0); }
+      40% { transform: translateX(-1.25rem) scale(1.04); }
+      100% { transform: translateX(0); }
+    }
+
+    @keyframes clash-hit-recoil {
+      0% { transform: translateX(0); opacity: 1; }
+      35% { transform: translateX(0.45rem) scale(0.97); opacity: 0.78; }
+      70% { transform: translateX(-0.3rem); opacity: 1; }
+      100% { transform: translateX(0); opacity: 1; }
+    }
+
+    @keyframes clash-spark-burst {
+      0% { transform: scale(0.35); opacity: 0; }
+      40% { transform: scale(1.45); opacity: 0.95; }
+      100% { transform: scale(1.9); opacity: 0; }
+    }
+
+    @keyframes clash-screen-shake {
+      0%, 100% { transform: translate(0, 0); }
+      20% { transform: translate(-0.35rem, 0.2rem); }
+      40% { transform: translate(0.35rem, -0.2rem); }
+      60% { transform: translate(-0.25rem, -0.15rem); }
+      80% { transform: translate(0.25rem, 0.15rem); }
+    }
+
+    @keyframes clash-ko-zoom {
+      0% { transform: scale(1); }
+      30% { transform: scale(1.035); }
+      60% { transform: scale(1.02) translate(-0.2rem, 0.15rem); }
+      100% { transform: scale(1); }
+    }
+
+    @keyframes clash-banner-slam {
+      0% { transform: scale(1.18); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    @keyframes clash-idle-stance {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-0.22rem); }
+    }
   </style>
 </head>
 <body>
@@ -1320,6 +1746,26 @@
           <div id="special-reactions-bar" class="special-reactions-bar hidden" role="status" aria-live="polite"></div>
         </section>
 
+        <section id="clash-stage" class="clash-stage hidden" aria-label="Outlier clash" aria-live="polite">
+          <div class="clash-header">
+            <div class="clash-callout-group">
+              <h2 id="clash-intensity-label" class="clash-intensity-label"></h2>
+              <p id="clash-intensity-subtitle" class="clash-intensity-subtitle"></p>
+            </div>
+            <span id="clash-gap-badge" class="badge"></span>
+          </div>
+          <div id="clash-signature-banner" class="clash-signature-banner hidden"></div>
+          <div class="clash-ring">
+            <div id="clash-left-corner" class="clash-corner is-left" data-corner="left"></div>
+            <div class="clash-center">
+              <span class="clash-vs-badge">VS</span>
+              <span id="clash-sparks" class="clash-sparks" aria-hidden="true"></span>
+              <span id="clash-ko-callout" class="clash-ko-callout hidden">K.O.!</span>
+            </div>
+            <div id="clash-right-corner" class="clash-corner is-right" data-corner="right"></div>
+          </div>
+        </section>
+
         <section id="scorecard-panel" class="scorecard-panel hidden" aria-label="Revealed team scorecard">
           <div class="section-header-row">
             <h2 class="roster-section-title">Team Scorecard</h2>
@@ -1328,6 +1774,7 @@
               <span class="stat-pill">Median <strong id="stat-median"></strong></span>
             </div>
           </div>
+          <div id="clash-settled-corners" class="clash-settled-corners hidden" aria-label="Clash corner fighters holding idle stances"></div>
           <div id="scorecard-list" class="scorecard-grid"></div>
         </section>
 
@@ -1595,6 +2042,175 @@
 
       const FIB_POSITIONS = { '0': 0, '1': 1, '2': 2, '3': 3, '5': 4, '8': 5, '13': 6, '21': 7 };
       const TSHIRT_RANKS = { XS: 0, S: 1, M: 2, L: 3, XL: 4 };
+      const RANKABLE_DECK_ORDER = {
+        fib: ['0', '1', '2', '3', '5', '8', '13', '21'],
+        tshirt: ['XS', 'S', 'M', 'L', 'XL']
+      };
+      const CLASH_TIERS = {
+        minor: {
+          tier: 'minor',
+          label: 'Minor Skirmish',
+          subtitle: 'Quick jab & light chip damage',
+          durationMs: 2400,
+          beats: { intro: 0, strike: 400, finish: 1700 }
+        },
+        counter: {
+          tier: 'counter',
+          label: 'Counter Hit!',
+          subtitle: 'Hit sparks & screen shake',
+          durationMs: 3000,
+          beats: { intro: 0, strike: 450, finish: 2200 }
+        },
+        critical: {
+          tier: 'critical',
+          label: 'Critical Gap!',
+          subtitle: 'Signature move & K.O. zoom',
+          durationMs: 3600,
+          beats: { intro: 0, banner: 450, strike: 1550, finish: 2800 }
+        }
+      };
+
+      function getDeckPosition(deckInput, rawValue) {
+        if (rawValue == null) {
+          return null;
+        }
+        const value = String(rawValue).trim();
+        if (!value || value === '?' || value === '☕') {
+          return null;
+        }
+        const safeDeck = DECKS[deckInput] ? deckInput : parseDeckStage(deckInput).deck;
+        const order = RANKABLE_DECK_ORDER[safeDeck];
+        if (!order) {
+          return null;
+        }
+        const idx = order.indexOf(value);
+        return idx >= 0 ? idx : null;
+      }
+
+      function hashClashSeed(votePairs) {
+        const sorted = Array.isArray(votePairs) ? votePairs.slice().sort(compareIdsLex) : [];
+        const input = sorted.join('|');
+        let hash = 2166136261;
+        for (let i = 0; i < input.length; i += 1) {
+          hash ^= input.charCodeAt(i);
+          hash = Math.imul(hash, 16777619);
+        }
+        return hash >>> 0;
+      }
+
+      function planOutlierClash(deckInput, users, votes) {
+        const safeDeck = DECKS[deckInput] ? deckInput : parseDeckStage(deckInput).deck;
+        const userList = Array.isArray(users) ? users : [];
+        const voteMap = votes && typeof votes === 'object' ? votes : {};
+        const userMap = Object.create(null);
+
+        userList.forEach(function (user) {
+          if (user && typeof user.id === 'string') {
+            userMap[user.id] = user;
+          }
+        });
+
+        const sortedVoteIds = Object.keys(voteMap).sort(compareIdsLex);
+        const seedPairs = [];
+        const candidates = [];
+
+        sortedVoteIds.forEach(function (userId) {
+          const rawVal = voteMap[userId];
+          const value = rawVal == null ? '' : String(rawVal).trim();
+          seedPairs.push(userId + ':' + value);
+
+          const user = userMap[userId];
+          const identity = user
+            ? decodeParticipantIdentity(user.name, userId)
+            : decodeParticipantIdentity(userId, userId);
+
+          if (identity.role === 'spectator') {
+            return;
+          }
+
+          const position = getDeckPosition(safeDeck, value);
+          if (position === null) {
+            return;
+          }
+
+          candidates.push({
+            userId: userId,
+            displayName: identity.displayName,
+            fighter: identity.fighter,
+            value: value,
+            position: position
+          });
+        });
+
+        if (candidates.length < 2) {
+          return null;
+        }
+
+        let minPos = candidates[0].position;
+        let maxPos = candidates[0].position;
+        for (let i = 1; i < candidates.length; i += 1) {
+          if (candidates[i].position < minPos) minPos = candidates[i].position;
+          if (candidates[i].position > maxPos) maxPos = candidates[i].position;
+        }
+
+        if (minPos === maxPos) {
+          return null;
+        }
+
+        const lows = candidates.filter(function (c) { return c.position === minPos; });
+        const highs = candidates.filter(function (c) { return c.position === maxPos; });
+        const gap = maxPos - minPos;
+        const tierConfig = gap === 1
+          ? CLASH_TIERS.minor
+          : (gap <= 3 ? CLASH_TIERS.counter : CLASH_TIERS.critical);
+
+        const seed = hashClashSeed(seedPairs);
+        const openingStriker = (seed & 1) === 0 ? 'left' : 'right';
+        const variant = (seed >>> 1) % 3;
+        const signatureFighter = openingStriker === 'left' ? lows[0].fighter : highs[0].fighter;
+
+        return {
+          deck: safeDeck,
+          gap: gap,
+          tier: tierConfig.tier,
+          intensityLabel: tierConfig.label,
+          intensitySubtitle: tierConfig.subtitle,
+          durationMs: tierConfig.durationMs,
+          beats: tierConfig.beats,
+          seed: seed,
+          choreography: {
+            openingStriker: openingStriker,
+            variant: variant,
+            signatureMove: signatureFighter ? signatureFighter.move : 'Signature Strike'
+          },
+          left: {
+            position: minPos,
+            estimate: lows[0].value,
+            champion: {
+              userId: lows[0].userId,
+              displayName: lows[0].displayName,
+              fighter: lows[0].fighter,
+              estimate: lows[0].value
+            },
+            allies: lows.slice(1).map(function (c) {
+              return { userId: c.userId, displayName: c.displayName };
+            })
+          },
+          right: {
+            position: maxPos,
+            estimate: highs[0].value,
+            champion: {
+              userId: highs[0].userId,
+              displayName: highs[0].displayName,
+              fighter: highs[0].fighter,
+              estimate: highs[0].value
+            },
+            allies: highs.slice(1).map(function (c) {
+              return { userId: c.userId, displayName: c.displayName };
+            })
+          }
+        };
+      }
 
       const CALLOUTS = {
         PERFECT: 'PERFECT!',
@@ -1951,6 +2567,10 @@
         updateComboState: updateComboState,
         classifyResetCallout: classifyResetCallout,
         evaluateRoundTransition: evaluateRoundTransition,
+        getDeckPosition: getDeckPosition,
+        hashClashSeed: hashClashSeed,
+        planOutlierClash: planOutlierClash,
+        CLASH_TIERS: CLASH_TIERS,
         formatStatistic: formatStatistic,
         computeScorecardSummary: computeScorecardSummary,
         hasAnyVotes: hasAnyVotes,
@@ -1988,6 +2608,12 @@
         activeSpecialReactions: [],
         activeResetCallout: null,
         resetCalloutTimer: null,
+        lastRevealed: null,
+        clash: {
+          phase: 'idle',
+          plan: null,
+          timers: []
+        },
         socket: null
       };
 
@@ -2038,6 +2664,15 @@
         statAverage: document.getElementById('stat-average'),
         statMedian: document.getElementById('stat-median'),
         scorecardList: document.getElementById('scorecard-list'),
+        clashStage: document.getElementById('clash-stage'),
+        clashIntensityLabel: document.getElementById('clash-intensity-label'),
+        clashIntensitySubtitle: document.getElementById('clash-intensity-subtitle'),
+        clashGapBadge: document.getElementById('clash-gap-badge'),
+        clashSignatureBanner: document.getElementById('clash-signature-banner'),
+        clashLeftCorner: document.getElementById('clash-left-corner'),
+        clashRightCorner: document.getElementById('clash-right-corner'),
+        clashKoCallout: document.getElementById('clash-ko-callout'),
+        clashSettledCorners: document.getElementById('clash-settled-corners'),
         votingDeckSection: document.getElementById('voting-deck-section'),
         votingStatusNote: document.getElementById('voting-status-note'),
         votingDeck: document.getElementById('voting-deck'),
@@ -2336,6 +2971,228 @@
         el.roundFeedbackRegion.classList.toggle('hidden', !hasAnyFeedback);
       }
 
+      function clearClashTimers() {
+        state.clash.timers.forEach(function (timerId) {
+          clearTimeout(timerId);
+        });
+        state.clash.timers = [];
+      }
+
+      function scheduleClashStep(fn, delayMs) {
+        const timerId = setTimeout(fn, delayMs);
+        state.clash.timers.push(timerId);
+        return timerId;
+      }
+
+      function cancelClash() {
+        clearClashTimers();
+        state.clash.phase = 'idle';
+        state.clash.plan = null;
+        el.clashStage.classList.add('hidden');
+        delete el.clashStage.dataset.intensity;
+        delete el.clashStage.dataset.beat;
+        delete el.clashStage.dataset.striker;
+        delete el.clashStage.dataset.seed;
+        el.clashSignatureBanner.classList.add('hidden');
+        el.clashSignatureBanner.textContent = '';
+        el.clashKoCallout.classList.add('hidden');
+        el.clashLeftCorner.innerHTML = '';
+        el.clashRightCorner.innerHTML = '';
+        el.clashSettledCorners.classList.add('hidden');
+        el.clashSettledCorners.innerHTML = '';
+      }
+
+      function buildFighterAvatarNode(fighter, className) {
+        const avatar = document.createElement('div');
+        avatar.className = className;
+        if (fighter && fighter.image) {
+          const img = document.createElement('img');
+          img.src = fighter.image;
+          img.alt = '';
+          img.decoding = 'async';
+          avatar.appendChild(img);
+        } else if (fighter && fighter.svg) {
+          avatar.innerHTML = fighter.svg;
+        }
+        return avatar;
+      }
+
+      function renderClashCorner(containerEl, cornerData, side, isAttacker) {
+        containerEl.innerHTML = '';
+        containerEl.className = 'clash-corner ' +
+          (side === 'left' ? 'is-left ' : 'is-right ') +
+          (isAttacker ? 'is-attacker' : 'is-defender');
+        containerEl.dataset.corner = side;
+        containerEl.dataset.userId = cornerData.champion.userId;
+        containerEl.dataset.estimate = cornerData.estimate;
+
+        const fighter = cornerData.champion.fighter;
+        if (fighter && fighter.palette) {
+          containerEl.style.setProperty('--fighter-primary', fighter.palette.primary);
+          containerEl.style.setProperty('--fighter-secondary', fighter.palette.secondary);
+          containerEl.style.setProperty('--fighter-accent', fighter.palette.accent);
+        }
+
+        const hpTrack = document.createElement('div');
+        hpTrack.className = 'clash-hp-track';
+        const hpFill = document.createElement('div');
+        hpFill.className = 'clash-hp-fill';
+        hpTrack.appendChild(hpFill);
+        containerEl.appendChild(hpTrack);
+
+        const row = document.createElement('div');
+        row.className = 'clash-fighter-row';
+        row.appendChild(buildFighterAvatarNode(fighter, 'clash-avatar'));
+
+        const meta = document.createElement('div');
+        meta.className = 'clash-fighter-meta';
+
+        const cornerLabel = document.createElement('span');
+        cornerLabel.className = 'clash-corner-label';
+        cornerLabel.textContent = side === 'left' ? 'Lowest Estimate' : 'Highest Estimate';
+        meta.appendChild(cornerLabel);
+
+        const playerName = document.createElement('div');
+        playerName.className = 'clash-player-name';
+        playerName.textContent = cornerData.champion.displayName;
+        meta.appendChild(playerName);
+
+        const fighterName = document.createElement('div');
+        fighterName.className = 'clash-fighter-name';
+        fighterName.textContent = fighter ? fighter.name : '';
+        meta.appendChild(fighterName);
+
+        const estimateCard = document.createElement('span');
+        estimateCard.className = 'clash-estimate-card';
+        estimateCard.textContent = cornerData.estimate;
+
+        row.appendChild(meta);
+        row.appendChild(estimateCard);
+        containerEl.appendChild(row);
+
+        if (cornerData.allies && cornerData.allies.length > 0) {
+          const allyBadge = document.createElement('div');
+          allyBadge.className = 'clash-ally-badge';
+          allyBadge.dataset.allyCount = String(cornerData.allies.length);
+          const allyNames = cornerData.allies.map(function (a) { return a.displayName; }).join(', ');
+          allyBadge.textContent = 'Allies (' + cornerData.allies.length + '): ' + allyNames;
+          containerEl.appendChild(allyBadge);
+        }
+      }
+
+      function renderSettledCorners(plan) {
+        el.clashSettledCorners.innerHTML = '';
+        ['left', 'right'].forEach(function (side) {
+          const cornerData = plan[side];
+          const fighter = cornerData.champion.fighter;
+          const card = document.createElement('div');
+          card.className = 'settled-corner-card ' + (side === 'left' ? 'is-left' : 'is-right');
+          card.dataset.corner = side;
+          card.dataset.userId = cornerData.champion.userId;
+          card.dataset.stance = 'idle';
+
+          if (fighter && fighter.palette) {
+            card.style.setProperty('--fighter-primary', fighter.palette.primary);
+            card.style.setProperty('--fighter-secondary', fighter.palette.secondary);
+            card.style.setProperty('--fighter-accent', fighter.palette.accent);
+          }
+
+          const leftWrap = document.createElement('div');
+          leftWrap.className = 'settled-corner-fighter';
+          leftWrap.appendChild(buildFighterAvatarNode(fighter, 'settled-corner-avatar'));
+
+          const meta = document.createElement('div');
+          meta.className = 'clash-fighter-meta';
+
+          const roleTag = document.createElement('span');
+          roleTag.className = 'clash-corner-label';
+          roleTag.textContent = side === 'left' ? 'Left Corner · Idle' : 'Right Corner · Idle';
+          meta.appendChild(roleTag);
+
+          const playerName = document.createElement('div');
+          playerName.className = 'clash-player-name';
+          playerName.textContent = cornerData.champion.displayName;
+          meta.appendChild(playerName);
+
+          if (cornerData.allies && cornerData.allies.length > 0) {
+            const allyBadge = document.createElement('div');
+            allyBadge.className = 'clash-ally-badge';
+            allyBadge.dataset.allyCount = String(cornerData.allies.length);
+            allyBadge.textContent = 'Allies (' + cornerData.allies.length + '): ' +
+              cornerData.allies.map(function (a) { return a.displayName; }).join(', ');
+            meta.appendChild(allyBadge);
+          }
+
+          leftWrap.appendChild(meta);
+
+          const estimateCard = document.createElement('span');
+          estimateCard.className = 'clash-estimate-card';
+          estimateCard.textContent = cornerData.estimate;
+
+          card.appendChild(leftWrap);
+          card.appendChild(estimateCard);
+          el.clashSettledCorners.appendChild(card);
+        });
+      }
+
+      function startClash(plan) {
+        cancelClash();
+        state.clash.phase = 'playing';
+        state.clash.plan = plan;
+
+        el.clashStage.dataset.intensity = plan.tier;
+        el.clashStage.dataset.beat = 'intro';
+        el.clashStage.dataset.striker = plan.choreography.openingStriker;
+        el.clashStage.dataset.seed = String(plan.seed);
+        el.clashIntensityLabel.textContent = plan.intensityLabel;
+        el.clashIntensitySubtitle.textContent = plan.intensitySubtitle;
+        el.clashGapBadge.textContent = plan.gap + (plan.gap === 1 ? ' step gap' : ' steps gap');
+        el.clashSignatureBanner.classList.add('hidden');
+        el.clashKoCallout.classList.add('hidden');
+
+        renderClashCorner(el.clashLeftCorner, plan.left, 'left', plan.choreography.openingStriker === 'left');
+        renderClashCorner(el.clashRightCorner, plan.right, 'right', plan.choreography.openingStriker === 'right');
+        el.clashStage.classList.remove('hidden');
+
+        if (plan.tier === 'critical' && typeof plan.beats.banner === 'number') {
+          scheduleClashStep(function () {
+            if (state.clash.phase !== 'playing' || state.clash.plan !== plan) {
+              return;
+            }
+            el.clashStage.dataset.beat = 'banner';
+            el.clashSignatureBanner.textContent = 'SIGNATURE MOVE: ' + plan.choreography.signatureMove;
+            el.clashSignatureBanner.classList.remove('hidden');
+          }, plan.beats.banner);
+        }
+
+        scheduleClashStep(function () {
+          if (state.clash.phase !== 'playing' || state.clash.plan !== plan) {
+            return;
+          }
+          el.clashStage.dataset.beat = 'strike';
+          if (plan.tier === 'critical') {
+            el.clashKoCallout.classList.remove('hidden');
+          }
+        }, plan.beats.strike);
+
+        scheduleClashStep(function () {
+          if (state.clash.phase !== 'playing' || state.clash.plan !== plan) {
+            return;
+          }
+          el.clashStage.dataset.beat = 'finish';
+        }, plan.beats.finish);
+
+        scheduleClashStep(function () {
+          if (state.clash.phase !== 'playing' || state.clash.plan !== plan) {
+            return;
+          }
+          clearClashTimers();
+          state.clash.phase = 'settled';
+          el.clashStage.classList.add('hidden');
+          renderRoom();
+        }, plan.durationMs);
+      }
+
       function renderRoom() {
         renderConnectionUi();
         renderRoundFeedback();
@@ -2415,11 +3272,25 @@
           });
         }
 
-        // Revealed scorecard panel
+        // Revealed scorecard panel & clash stage visibility
         el.scorecardList.innerHTML = '';
-        if (isRevealed) {
+        if (isRevealed && state.clash.phase === 'playing') {
+          el.clashStage.classList.remove('hidden');
+          el.scorecardPanel.classList.add('hidden');
+          el.scorecardStats.classList.add('hidden');
+          el.clashSettledCorners.classList.add('hidden');
+        } else if (isRevealed) {
+          el.clashStage.classList.add('hidden');
           const summary = computeScorecardSummary(parsed.deck, roomState.users, roomState.votes);
           el.scorecardPanel.classList.remove('hidden');
+
+          if (state.clash.phase === 'settled' && state.clash.plan) {
+            renderSettledCorners(state.clash.plan);
+            el.clashSettledCorners.classList.remove('hidden');
+          } else {
+            el.clashSettledCorners.classList.add('hidden');
+            el.clashSettledCorners.innerHTML = '';
+          }
 
           if (summary.showStats) {
             el.statAverage.textContent = summary.average;
@@ -2472,6 +3343,8 @@
             });
           }
         } else {
+          el.clashStage.classList.add('hidden');
+          el.clashSettledCorners.classList.add('hidden');
           el.scorecardPanel.classList.add('hidden');
           el.scorecardStats.classList.add('hidden');
         }
@@ -2639,6 +3512,8 @@
         };
 
         if (!isReconnect) {
+          cancelClash();
+          state.lastRevealed = null;
           state.roomState = null;
           state.disconnectReason = null;
         } else {
@@ -2699,6 +3574,9 @@
               }
             }
 
+            const prevRevealed = state.lastRevealed;
+            const nextRevealed = Boolean(msg.revealed && msg.votes !== null);
+            state.lastRevealed = nextRevealed;
             state.roomState = msg;
             state.connectionStatus = 'connected';
             state.disconnectReason = null;
@@ -2713,6 +3591,17 @@
               state.localSelectedVote = String(msg.votes[state.myUserId]);
             } else if (!myUser || !myUser.hasVoted) {
               state.localSelectedVote = null;
+            }
+
+            if (!nextRevealed) {
+              cancelClash();
+            } else if (prevRevealed === false && nextRevealed === true) {
+              const plan = planOutlierClash(msg.deck, msg.users, msg.votes);
+              if (plan) {
+                startClash(plan);
+              } else {
+                cancelClash();
+              }
             }
 
             setConnecting(false);
@@ -2868,6 +3757,8 @@
 
         el.leaveRoomBtn.addEventListener('click', function () {
           closeSocketSilently();
+          cancelClash();
+          state.lastRevealed = null;
           state.hasReceivedWelcome = false;
           state.myUserId = null;
           state.roomState = null;
