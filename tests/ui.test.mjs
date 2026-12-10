@@ -149,17 +149,20 @@ const MOCK_WS_INIT_SCRIPT = `
   window.WebSocket = class MockWebSocket {
     constructor(url) {
       this.url = url;
-      this.readyState = 0;
+      this.readyState = 1;
+      this.sent = [];
       window.__mockSockets.push(this);
     }
-    send() {}
+    send(data) {
+      this.sent.push(JSON.parse(data));
+    }
     close() { this.readyState = 3; }
     emitMessage(obj) {
       if (this.onmessage) this.onmessage({ data: JSON.stringify(obj) });
     }
-    emitClose() {
+    emitClose(code = 1006, reason = '') {
       this.readyState = 3;
-      if (this.onclose) this.onclose({});
+      if (this.onclose) this.onclose({ code, reason });
     }
   };
 `;
@@ -552,5 +555,525 @@ test('5.1 live backend multi-tab E2E: all 6 deck/stage combos, shareable link, t
     for (const ws of fillerSockets) {
       try { ws.close(); } catch {}
     }
+  }
+});
+
+test('2.1 & 2.2 private voting deck, READY stance, Spectator non-voting, post-reveal lock, Reset clear, and voter departure', async () => {
+  const page = await openTab(chrome.debugPort);
+  try {
+    await page.navigate(`${baseUrl}?room=vote-1234`, MOCK_WS_INIT_SCRIPT);
+
+    const voteFlow = await page.eval(`(() => {
+      document.getElementById('display-name-input').value = 'Alice';
+      document.getElementById('entry-form').dispatchEvent(new Event('submit', { cancelable: true }));
+      const ws = window.__mockSockets[0];
+      ws.emitMessage({ type: 'welcome', userId: 'u-1' });
+      ws.emitMessage({
+        type: 'state',
+        hostId: 'u-host',
+        revealed: false,
+        deck: 'fib:dojo',
+        users: [
+          { id: 'u-host', name: '02|Host', hasVoted: true },
+          { id: 'u-1', name: '01|Alice', hasVoted: false },
+          { id: 'u-spec', name: 'SP|Marek', hasVoted: false }
+        ],
+        votes: null
+      });
+
+      const deckCards = [...document.querySelectorAll('#voting-deck .vote-card-btn')].map((b) => b.dataset.card);
+      const hostReadyBefore = document.querySelector('#fighter-roster [data-user-id="u-host"]').classList.contains('is-ready');
+      const selfReadyBefore = document.querySelector('#fighter-roster [data-user-id="u-1"]').classList.contains('is-ready');
+      const scorecardHiddenBefore = document.getElementById('scorecard-panel').classList.contains('hidden');
+
+      // Cast vote "5", then change to "?", then change to "☕"
+      document.querySelector('#voting-deck [data-card="5"]').click();
+      document.querySelector('#voting-deck [data-card="?"]').click();
+      document.querySelector('#voting-deck [data-card="☕"]').click();
+      const selectedAfterChanges = document.querySelector('#voting-deck .vote-card-btn.selected')?.dataset.card;
+
+      // Server confirms u-1 voted
+      ws.emitMessage({
+        type: 'state',
+        hostId: 'u-host',
+        revealed: false,
+        deck: 'fib:dojo',
+        users: [
+          { id: 'u-host', name: '02|Host', hasVoted: true },
+          { id: 'u-1', name: '01|Alice', hasVoted: true },
+          { id: 'u-spec', name: 'SP|Marek', hasVoted: false }
+        ],
+        votes: null
+      });
+      const selfReadyAfter = document.querySelector('#fighter-roster [data-user-id="u-1"]').classList.contains('is-ready');
+
+      // Departing voter disappears without auto-reveal
+      ws.emitMessage({
+        type: 'state',
+        hostId: 'u-1',
+        revealed: false,
+        deck: 'fib:dojo',
+        users: [
+          { id: 'u-1', name: '01|Alice', hasVoted: true },
+          { id: 'u-spec', name: 'SP|Marek', hasVoted: false }
+        ],
+        votes: null
+      });
+      const rosterIdsAfterDeparture = [...document.querySelectorAll('#fighter-roster .participant-card')].map((c) => c.dataset.userId);
+      const scorecardStillHidden = document.getElementById('scorecard-panel').classList.contains('hidden');
+
+      // Reveal locks deck
+      ws.emitMessage({
+        type: 'state',
+        hostId: 'u-1',
+        revealed: true,
+        deck: 'fib:dojo',
+        users: [
+          { id: 'u-1', name: '01|Alice', hasVoted: true },
+          { id: 'u-spec', name: 'SP|Marek', hasVoted: false }
+        ],
+        votes: { 'u-1': '☕' }
+      });
+      const sentCountBeforeLockedClick = ws.sent.length;
+      const allLocked = [...document.querySelectorAll('#voting-deck .vote-card-btn')].every((b) => b.disabled);
+      document.querySelector('#voting-deck [data-card="8"]').click();
+      const sentCountAfterLockedClick = ws.sent.length;
+
+      // Reset clears local card selection
+      ws.emitMessage({
+        type: 'state',
+        hostId: 'u-1',
+        revealed: false,
+        deck: 'fib:dojo',
+        users: [
+          { id: 'u-1', name: '01|Alice', hasVoted: false },
+          { id: 'u-spec', name: 'SP|Marek', hasVoted: false }
+        ],
+        votes: null
+      });
+      const selectedAfterReset = document.querySelector('#voting-deck .vote-card-btn.selected');
+
+      return {
+        deckCards,
+        hostReadyBefore,
+        selfReadyBefore,
+        scorecardHiddenBefore,
+        selectedAfterChanges,
+        sentMessages: ws.sent,
+        selfReadyAfter,
+        rosterIdsAfterDeparture,
+        scorecardStillHidden,
+        allLocked,
+        sentCountBeforeLockedClick,
+        sentCountAfterLockedClick,
+        selectedAfterReset
+      };
+    })()`);
+
+    assert.deepEqual(voteFlow.deckCards, ['0', '1', '2', '3', '5', '8', '13', '21', '?', '☕']);
+    assert.equal(voteFlow.hostReadyBefore, true);
+    assert.equal(voteFlow.selfReadyBefore, false);
+    assert.equal(voteFlow.scorecardHiddenBefore, true);
+    assert.equal(voteFlow.selectedAfterChanges, '☕');
+    assert.deepEqual(voteFlow.sentMessages, [
+      { type: 'vote', value: '5' },
+      { type: 'vote', value: '?' },
+      { type: 'vote', value: '☕' }
+    ]);
+    assert.equal(voteFlow.selfReadyAfter, true);
+    assert.deepEqual(voteFlow.rosterIdsAfterDeparture, ['u-1']);
+    assert.equal(voteFlow.scorecardStillHidden, true);
+    assert.equal(voteFlow.allLocked, true);
+    assert.equal(voteFlow.sentCountAfterLockedClick, voteFlow.sentCountBeforeLockedClick);
+    assert.equal(voteFlow.selectedAfterReset, null);
+
+    // Spectator sees no voting deck and cannot send vote messages
+    const specFlow = await page.eval(`(() => {
+      document.getElementById('leave-room-btn').click();
+      document.getElementById('spectator-btn').click();
+      document.getElementById('display-name-input').value = 'Marek';
+      document.getElementById('entry-form').dispatchEvent(new Event('submit', { cancelable: true }));
+      const ws = window.__mockSockets[1];
+      ws.emitMessage({ type: 'welcome', userId: 'u-spec' });
+      ws.emitMessage({
+        type: 'state',
+        hostId: 'u-1',
+        revealed: false,
+        deck: 'fib:dojo',
+        users: [
+          { id: 'u-1', name: '01|Alice', hasVoted: false },
+          { id: 'u-spec', name: 'SP|Marek', hasVoted: false }
+        ],
+        votes: null
+      });
+      return {
+        deckHidden: document.getElementById('voting-deck').classList.contains('hidden'),
+        cardButtonCount: document.querySelectorAll('#voting-deck .vote-card-btn').length,
+        spectatorNoteVisible: !document.getElementById('spectator-note').classList.contains('hidden'),
+        hostControlsHidden: document.getElementById('host-controls').classList.contains('hidden')
+      };
+    })()`);
+
+    assert.equal(specFlow.deckHidden, true);
+    assert.equal(specFlow.cardButtonCount, 0);
+    assert.equal(specFlow.spectatorNoteVisible, true);
+    assert.equal(specFlow.hostControlsHidden, true);
+    assert.equal(page.consoleErrors.length, 0);
+  } finally {
+    await page.close();
+  }
+});
+
+test('3.1 & 3.2 Host controls, zero-vote disable, live Host handoff, revealed scorecard outliers, duplicate names, and Fibonacci vs T-shirt stats', async () => {
+  const page = await openTab(chrome.debugPort);
+  try {
+    await page.navigate(`${baseUrl}?room=score-5678`, MOCK_WS_INIT_SCRIPT);
+
+    const result = await page.eval(`(() => {
+      document.getElementById('display-name-input').value = 'Alex';
+      document.getElementById('entry-form').dispatchEvent(new Event('submit', { cancelable: true }));
+      const ws = window.__mockSockets[0];
+      ws.emitMessage({ type: 'welcome', userId: 'u-2' });
+
+      // Non-Host initially
+      ws.emitMessage({
+        type: 'state',
+        hostId: 'u-1',
+        revealed: false,
+        deck: 'fib:dojo',
+        users: [
+          { id: 'u-1', name: '01|Alex', hasVoted: false },
+          { id: 'u-2', name: '02|Alex', hasVoted: false },
+          { id: 'u-3', name: 'SP|Spec', hasVoted: false }
+        ],
+        votes: null
+      });
+      const nonHostControlsHidden = document.getElementById('host-controls').classList.contains('hidden');
+
+      // Live Host handoff to u-2 with zero votes -> Reveal disabled
+      ws.emitMessage({
+        type: 'state',
+        hostId: 'u-2',
+        revealed: false,
+        deck: 'fib:dojo',
+        users: [
+          { id: 'u-2', name: '02|Alex', hasVoted: false },
+          { id: 'u-3', name: 'SP|Spec', hasVoted: false }
+        ],
+        votes: null
+      });
+      const hostControlsVisibleAfterHandoff = !document.getElementById('host-controls').classList.contains('hidden');
+      const revealDisabledWithZeroVotes = document.getElementById('reveal-btn').disabled;
+
+      // Votes arrive -> Reveal enabled and sends { type: 'reveal' }
+      ws.emitMessage({
+        type: 'state',
+        hostId: 'u-2',
+        revealed: false,
+        deck: 'fib:dojo',
+        users: [
+          { id: 'u-b', name: '01|Alex', hasVoted: true },
+          { id: 'u-a', name: '03|Alex', hasVoted: true },
+          { id: 'u-2', name: '02|Sam', hasVoted: true },
+          { id: 'u-q', name: '04|Pat', hasVoted: true }
+        ],
+        votes: null
+      });
+      const revealEnabledWithVotes = !document.getElementById('reveal-btn').disabled;
+      document.getElementById('reveal-btn').click();
+
+      // Revealed Fibonacci state with tie at lowest (u-b and u-a both 1), high (u-2 = 13), and "?" (u-q)
+      ws.emitMessage({
+        type: 'state',
+        hostId: 'u-2',
+        revealed: true,
+        deck: 'fib:dojo',
+        users: [
+          { id: 'u-b', name: '01|Alex', hasVoted: true },
+          { id: 'u-a', name: '03|Alex', hasVoted: true },
+          { id: 'u-2', name: '02|Sam', hasVoted: true },
+          { id: 'u-q', name: '04|Pat', hasVoted: true }
+        ],
+        votes: { 'u-b': '1', 'u-a': '1', 'u-2': '13', 'u-q': '?' }
+      });
+
+      const fibEntries = [...document.querySelectorAll('#scorecard-list .scorecard-entry')].map((row) => ({
+        id: row.dataset.userId,
+        name: row.querySelector('.scorecard-entry-name').textContent,
+        vote: row.querySelector('.scorecard-vote').textContent,
+        low: row.classList.contains('is-outlier-low'),
+        high: row.classList.contains('is-outlier-high')
+      }));
+      const fibStatsVisible = !document.getElementById('scorecard-stats').classList.contains('hidden');
+      const fibAvg = document.getElementById('stat-average').textContent;
+      const fibMed = document.getElementById('stat-median').textContent;
+
+      // Reset sends { type: 'reset' }
+      document.getElementById('reset-btn').click();
+
+      // T-shirt reveal omits average/median and ranks XS..XL
+      ws.emitMessage({
+        type: 'state',
+        hostId: 'u-2',
+        revealed: true,
+        deck: 'tshirt:roof',
+        users: [
+          { id: 'u-1', name: '01|A', hasVoted: true },
+          { id: 'u-2', name: '02|B', hasVoted: true },
+          { id: 'u-3', name: '03|C', hasVoted: true }
+        ],
+        votes: { 'u-1': 'XL', 'u-2': 'XS', 'u-3': '☕' }
+      });
+      const tshirtStatsHidden = document.getElementById('scorecard-stats').classList.contains('hidden');
+      const tshirtEntries = [...document.querySelectorAll('#scorecard-list .scorecard-entry')].map((row) => ({
+        id: row.dataset.userId,
+        vote: row.querySelector('.scorecard-vote').textContent,
+        low: row.classList.contains('is-outlier-low'),
+        high: row.classList.contains('is-outlier-high')
+      }));
+
+      return {
+        nonHostControlsHidden,
+        hostControlsVisibleAfterHandoff,
+        revealDisabledWithZeroVotes,
+        revealEnabledWithVotes,
+        sentMessages: ws.sent,
+        fibEntries,
+        fibStatsVisible,
+        fibAvg,
+        fibMed,
+        tshirtStatsHidden,
+        tshirtEntries
+      };
+    })()`);
+
+    assert.equal(result.nonHostControlsHidden, true);
+    assert.equal(result.hostControlsVisibleAfterHandoff, true);
+    assert.equal(result.revealDisabledWithZeroVotes, true);
+    assert.equal(result.revealEnabledWithVotes, true);
+    assert.deepEqual(result.sentMessages, [{ type: 'reveal' }, { type: 'reset' }]);
+    assert.equal(result.fibStatsVisible, true);
+    assert.equal(result.fibAvg, '5');
+    assert.equal(result.fibMed, '1');
+    assert.equal(result.fibEntries.length, 4);
+    assert.equal(result.fibEntries.find((e) => e.id === 'u-a').low, true);
+    assert.equal(result.fibEntries.find((e) => e.id === 'u-b').low, false);
+    assert.equal(result.fibEntries.find((e) => e.id === 'u-2').high, true);
+    assert.equal(result.fibEntries.find((e) => e.id === 'u-q').vote, '?');
+    assert.equal(result.tshirtStatsHidden, true);
+    assert.equal(result.tshirtEntries.find((e) => e.id === 'u-2').low, true);
+    assert.equal(result.tshirtEntries.find((e) => e.id === 'u-1').high, true);
+    assert.equal(page.consoleErrors.length, 0);
+  } finally {
+    await page.close();
+  }
+});
+
+test('4.1 connection status, server error state preservation, 1001 restart guidance, and fresh-user reconnect without Host restoration', async () => {
+  const page = await openTab(chrome.debugPort);
+  try {
+    await page.navigate(`${baseUrl}?room=conn-9999`, MOCK_WS_INIT_SCRIPT);
+
+    const res = await page.eval(`(() => {
+      document.getElementById('display-name-input').value = 'Host';
+      document.getElementById('entry-form').dispatchEvent(new Event('submit', { cancelable: true }));
+      const ws1 = window.__mockSockets[0];
+      ws1.emitMessage({ type: 'welcome', userId: 'u-host' });
+      ws1.emitMessage({
+        type: 'state',
+        hostId: 'u-host',
+        revealed: true,
+        deck: 'fib:dojo',
+        users: [
+          { id: 'u-host', name: '01|Host', hasVoted: true },
+          { id: 'u-2', name: '02|Bob', hasVoted: true }
+        ],
+        votes: { 'u-host': '3', 'u-2': '8' }
+      });
+
+      const statusConnected = document.getElementById('connection-status-badge').dataset.status;
+
+      // Server error preserves last valid state on screen
+      ws1.emitMessage({ type: 'error', message: 'Rate limit exceeded' });
+      const errorText = document.getElementById('room-error-banner').textContent;
+      const scorecardEntriesAfterError = document.querySelectorAll('#scorecard-list .scorecard-entry').length;
+
+      // Backend restart close code 1001
+      ws1.emitClose(1001, 'server_shutdown');
+      const statusDisconnected1001 = document.getElementById('connection-status-badge').dataset.status;
+      const msg1001 = document.getElementById('reconnect-message').textContent;
+
+      // Reconnect opens fresh connection without deck param and without restoring Host status
+      document.getElementById('reconnect-btn').click();
+      const ws2 = window.__mockSockets[1];
+      ws2.emitMessage({ type: 'welcome', userId: 'u-fresh' });
+      ws2.emitMessage({
+        type: 'state',
+        hostId: 'u-2',
+        revealed: false,
+        deck: 'fib:dojo',
+        users: [
+          { id: 'u-2', name: '02|Bob', hasVoted: false },
+          { id: 'u-fresh', name: '01|Host', hasVoted: false }
+        ],
+        votes: null
+      });
+      const statusReconnected = document.getElementById('connection-status-badge').dataset.status;
+      const hostControlsHiddenAfterRejoin = document.getElementById('host-controls').classList.contains('hidden');
+      const reconnectBannerHidden = document.getElementById('reconnect-banner').classList.contains('hidden');
+
+      // Unexpected network disconnect (1006)
+      ws2.emitClose(1006, '');
+      const msg1006 = document.getElementById('reconnect-message').textContent;
+
+      return {
+        statusConnected,
+        errorText,
+        scorecardEntriesAfterError,
+        statusDisconnected1001,
+        msg1001,
+        ws2Url: ws2.url,
+        statusReconnected,
+        hostControlsHiddenAfterRejoin,
+        reconnectBannerHidden,
+        msg1006
+      };
+    })()`);
+
+    assert.equal(res.statusConnected, 'connected');
+    assert.equal(res.errorText, 'Rate limit exceeded');
+    assert.equal(res.scorecardEntriesAfterError, 2);
+    assert.equal(res.statusDisconnected1001, 'disconnected');
+    assert.match(res.msg1001, /restarted|1001/i);
+    assert.equal(new URL(res.ws2Url).searchParams.has('deck'), false);
+    assert.equal(res.statusReconnected, 'connected');
+    assert.equal(res.hostControlsHiddenAfterRejoin, true);
+    assert.equal(res.reconnectBannerHidden, true);
+    assert.match(res.msg1006, /connection lost/i);
+    assert.equal(page.consoleErrors.length, 0);
+  } finally {
+    await page.close();
+  }
+});
+
+test('5.1 live backend 4-tab E2E: private voting, READY stance, reveal outliers & stats, reset, double-reset error, voter departure, and Host handoff', async () => {
+  const hostTab = await openTab(chrome.debugPort);
+  const voter1Tab = await openTab(chrome.debugPort);
+  const voter2Tab = await openTab(chrome.debugPort);
+  const specTab = await openTab(chrome.debugPort);
+
+  try {
+    await hostTab.navigate(baseUrl);
+    await hostTab.eval(`(() => {
+      document.getElementById('display-name-input').value = 'Host';
+      document.getElementById('entry-form').dispatchEvent(new Event('submit', { cancelable: true }));
+    })()`);
+    const shareLink = await hostTab.waitFor(() =>
+      hostTab.eval(`!document.getElementById('room-view').classList.contains('hidden') && document.getElementById('host-share-link').textContent`)
+    );
+
+    // Zero votes -> Reveal disabled
+    const revealDisabledInitially = await hostTab.eval(`document.getElementById('reveal-btn').disabled`);
+    assert.equal(revealDisabledInitially, true);
+
+    await voter1Tab.navigate(shareLink);
+    await voter1Tab.eval(`(() => {
+      document.getElementById('display-name-input').value = 'Alex';
+      document.querySelector('#fighter-grid [data-code="02"]').click();
+      document.getElementById('entry-form').dispatchEvent(new Event('submit', { cancelable: true }));
+    })()`);
+
+    await voter2Tab.navigate(shareLink);
+    await voter2Tab.eval(`(() => {
+      document.getElementById('display-name-input').value = 'Alex';
+      document.querySelector('#fighter-grid [data-code="03"]').click();
+      document.getElementById('entry-form').dispatchEvent(new Event('submit', { cancelable: true }));
+    })()`);
+
+    await specTab.navigate(shareLink);
+    await specTab.eval(`(() => {
+      document.getElementById('spectator-btn').click();
+      document.getElementById('display-name-input').value = 'Observer';
+      document.getElementById('entry-form').dispatchEvent(new Event('submit', { cancelable: true }));
+    })()`);
+
+    await hostTab.waitFor(() =>
+      hostTab.eval(`document.querySelectorAll('#fighter-roster .participant-card').length === 3 && document.querySelectorAll('#spectator-strip .spectator-pill').length === 1`)
+    );
+
+    // Non-host and Spectator do not see Host controls; Spectator has no voting deck
+    assert.equal(await voter1Tab.eval(`document.getElementById('host-controls').classList.contains('hidden')`), true);
+    assert.equal(await specTab.eval(`document.getElementById('voting-deck').classList.contains('hidden')`), true);
+
+    // Cast votes: Host votes 3 -> changes to 1; Voter1 votes 13; Voter2 votes "?"
+    await hostTab.eval(`document.querySelector('#voting-deck [data-card="3"]').click()`);
+    await hostTab.eval(`document.querySelector('#voting-deck [data-card="1"]').click()`);
+    await voter1Tab.eval(`document.querySelector('#voting-deck [data-card="13"]').click()`);
+    await voter2Tab.eval(`document.querySelector('#voting-deck [data-card="?"]').click()`);
+
+    // All 3 fighters show READY stance while scorecard remains hidden
+    await specTab.waitFor(() =>
+      specTab.eval(`document.querySelectorAll('#fighter-roster .participant-card.is-ready').length === 3 && document.getElementById('scorecard-panel').classList.contains('hidden')`)
+    );
+
+    // Host reveals scorecard
+    await hostTab.eval(`document.getElementById('reveal-btn').click()`);
+
+    // Spectator sees revealed scorecard with 1 and 13 as outliers, "?" included, avg=7, median=7
+    const revealedOnSpec = await specTab.waitFor(() =>
+      specTab.eval(`(() => {
+        if (document.getElementById('scorecard-panel').classList.contains('hidden')) return false;
+        const entries = [...document.querySelectorAll('#scorecard-list .scorecard-entry')].map((row) => ({
+          name: row.querySelector('.scorecard-entry-name').textContent,
+          vote: row.querySelector('.scorecard-vote').textContent,
+          low: row.classList.contains('is-outlier-low'),
+          high: row.classList.contains('is-outlier-high')
+        }));
+        return {
+          entries,
+          avg: document.getElementById('stat-average').textContent,
+          med: document.getElementById('stat-median').textContent
+        };
+      })()`)
+    );
+
+    assert.equal(revealedOnSpec.entries.length, 3);
+    assert.equal(revealedOnSpec.avg, '7');
+    assert.equal(revealedOnSpec.med, '7');
+    assert.equal(revealedOnSpec.entries.find((e) => e.vote === '1').low, true);
+    assert.equal(revealedOnSpec.entries.find((e) => e.vote === '13').high, true);
+    assert.equal(revealedOnSpec.entries.find((e) => e.vote === '?').low, false);
+
+    // Host resets twice in quick succession -> first clears round, second surfaces handled error while keeping state
+    await hostTab.eval(`(() => {
+      document.getElementById('reset-btn').click();
+      document.getElementById('reset-btn').click();
+    })()`);
+
+    await voter1Tab.waitFor(() =>
+      voter1Tab.eval(`document.getElementById('scorecard-panel').classList.contains('hidden') && !document.querySelector('#voting-deck .vote-card-btn.selected')`)
+    );
+
+    // Voter2 votes and closes tab -> vote disappears without auto-reveal
+    await voter2Tab.eval(`document.querySelector('#voting-deck [data-card="5"]').click()`);
+    await hostTab.waitFor(() =>
+      hostTab.eval(`document.querySelectorAll('#fighter-roster .participant-card.is-ready').length === 1`)
+    );
+    await voter2Tab.close();
+    await hostTab.waitFor(() =>
+      hostTab.eval(`document.querySelectorAll('#fighter-roster .participant-card').length === 2 && document.querySelectorAll('#fighter-roster .participant-card.is-ready').length === 0 && document.getElementById('scorecard-panel').classList.contains('hidden')`)
+    );
+
+    // Host closes tab -> Voter1 immediately gets Host controls without rejoining
+    await hostTab.close();
+    const handedOff = await voter1Tab.waitFor(() =>
+      voter1Tab.eval(`!document.getElementById('host-controls').classList.contains('hidden')`)
+    );
+    assert.equal(handedOff, true);
+  } finally {
+    await hostTab.close().catch(() => {});
+    await voter1Tab.close().catch(() => {});
+    await voter2Tab.close().catch(() => {});
+    await specTab.close().catch(() => {});
   }
 });

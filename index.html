@@ -798,6 +798,260 @@
       font-size: 0.84rem;
       color: var(--text-muted);
     }
+
+    .badge.connection-badge[data-status="connected"] {
+      border-color: color-mix(in oklch, oklch(0.76 0.17 152) 60%, transparent);
+      color: oklch(0.84 0.14 152);
+    }
+
+    .badge.connection-badge[data-status="connecting"] {
+      border-color: color-mix(in oklch, var(--accent-gold) 60%, transparent);
+      color: var(--accent-gold);
+    }
+
+    .badge.connection-badge[data-status="disconnected"] {
+      border-color: color-mix(in oklch, oklch(0.68 0.21 25) 70%, transparent);
+      color: oklch(0.82 0.15 25);
+    }
+
+    .reconnect-banner {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      padding-block: 0.75rem;
+      padding-inline: 1rem;
+      border-radius: var(--radius-md);
+      background: color-mix(in oklch, oklch(0.55 0.19 28) 20%, var(--bg-panel));
+      border: 1px solid color-mix(in oklch, oklch(0.7 0.19 28) 65%, transparent);
+      color: var(--text-primary);
+      font-size: 0.88rem;
+    }
+
+    .reconnect-banner p {
+      margin: 0;
+      flex: 1 1 16rem;
+    }
+
+    .host-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.75rem;
+      padding-block: 0.75rem;
+      padding-inline: 0.875rem;
+      border-radius: var(--radius-md);
+      background: color-mix(in oklch, var(--bg-panel) 84%, transparent);
+      border: 1px solid color-mix(in oklch, var(--accent-gold) 40%, transparent);
+    }
+
+    .host-controls .primary-btn {
+      inline-size: auto;
+      padding-inline: 1.25rem;
+    }
+
+    .host-controls-hint {
+      margin: 0;
+      font-size: 0.8rem;
+      color: var(--text-secondary);
+    }
+
+    .voting-deck-section {
+      display: flex;
+      flex-direction: column;
+      gap: 0.625rem;
+      padding-block: 0.875rem;
+      padding-inline: 1rem;
+      border-radius: var(--radius-md);
+      background: color-mix(in oklch, var(--bg-panel) 82%, transparent);
+      border: 1px solid var(--border-subtle);
+    }
+
+    .section-header-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
+
+    .section-header-row .roster-section-title {
+      margin-block: 0;
+    }
+
+    .voting-deck {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 4.25rem), 1fr));
+      gap: 0.5rem;
+    }
+
+    .vote-card-btn {
+      min-block-size: 3.5rem;
+      padding-block: 0.625rem;
+      padding-inline: 0.5rem;
+      border-radius: var(--radius-sm);
+      border: 2px solid var(--border-subtle);
+      background: color-mix(in oklch, var(--bg-base) 84%, transparent);
+      color: var(--text-primary);
+      font-family: var(--font-display);
+      font-size: 1.15rem;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      cursor: pointer;
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      .vote-card-btn:not(:disabled):hover {
+        border-color: var(--stage-accent);
+        background: color-mix(in oklch, var(--stage-accent) 16%, var(--bg-base));
+      }
+    }
+
+    .vote-card-btn:not(:disabled):active {
+      transform: scale(0.96);
+    }
+
+    .vote-card-btn:focus-visible {
+      outline: 2px solid var(--accent-gold);
+      outline-offset: 2px;
+    }
+
+    .vote-card-btn.selected {
+      border-color: var(--accent-gold);
+      background: color-mix(in oklch, var(--accent-gold) 24%, var(--bg-base));
+      color: var(--accent-gold);
+      box-shadow: 0 0 0 2px color-mix(in oklch, var(--accent-gold) 35%, transparent);
+    }
+
+    .vote-card-btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      .vote-card-btn {
+        transition: transform 140ms ease-out, border-color 140ms ease-out, background-color 140ms ease-out;
+      }
+
+      .participant-card.is-ready {
+        transition: border-color 160ms ease-out, box-shadow 160ms ease-out;
+      }
+    }
+
+    .participant-card.is-ready {
+      border-color: oklch(0.76 0.17 152);
+      box-shadow: 0 0 0 2px color-mix(in oklch, oklch(0.76 0.17 152) 45%, transparent);
+    }
+
+    .mini-tag.ready {
+      background: color-mix(in oklch, oklch(0.76 0.17 152) 24%, transparent);
+      color: oklch(0.86 0.14 152);
+    }
+
+    .scorecard-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+      padding-block: 0.875rem;
+      padding-inline: 1rem;
+      border-radius: var(--radius-md);
+      background: color-mix(in oklch, var(--bg-panel) 88%, transparent);
+      border: 1px solid color-mix(in oklch, var(--stage-accent) 50%, transparent);
+    }
+
+    .scorecard-stats {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+
+    .stat-pill {
+      display: inline-flex;
+      align-items: baseline;
+      gap: 0.375rem;
+      padding-block: 0.3125rem;
+      padding-inline: 0.625rem;
+      border-radius: 999px;
+      background: color-mix(in oklch, var(--bg-base) 80%, transparent);
+      border: 1px solid var(--border-subtle);
+      font-size: 0.84rem;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .stat-pill strong {
+      font-family: var(--font-display);
+      font-size: 0.96rem;
+      color: var(--accent-gold);
+    }
+
+    .scorecard-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 12.5rem), 1fr));
+      gap: 0.625rem;
+    }
+
+    .scorecard-entry {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.625rem;
+      padding-block: 0.625rem;
+      padding-inline: 0.75rem;
+      border-radius: var(--radius-sm);
+      background: color-mix(in oklch, var(--bg-base) 84%, transparent);
+      border: 2px solid var(--border-subtle);
+    }
+
+    .scorecard-entry.is-outlier-low {
+      border-color: oklch(0.74 0.16 220);
+      box-shadow: 0 0 0 2px color-mix(in oklch, oklch(0.74 0.16 220) 35%, transparent);
+    }
+
+    .scorecard-entry.is-outlier-high {
+      border-color: oklch(0.7 0.21 28);
+      box-shadow: 0 0 0 2px color-mix(in oklch, oklch(0.7 0.21 28) 35%, transparent);
+    }
+
+    .scorecard-entry-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+      min-inline-size: 0;
+    }
+
+    .scorecard-entry-name {
+      font-weight: 700;
+      font-size: 0.9rem;
+      white-space: nowrap;
+      overflow: clip;
+      text-overflow: ellipsis;
+    }
+
+    .scorecard-vote {
+      flex: none;
+      min-inline-size: 2.5rem;
+      padding-block: 0.3125rem;
+      padding-inline: 0.5rem;
+      border-radius: var(--radius-sm);
+      text-align: center;
+      font-family: var(--font-display);
+      font-size: 1.15rem;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      background: color-mix(in oklch, oklch(1 0 none) 8%, transparent);
+      color: var(--text-primary);
+    }
+
+    .mini-tag.outlier-low {
+      background: color-mix(in oklch, oklch(0.74 0.16 220) 24%, transparent);
+      color: oklch(0.84 0.14 220);
+    }
+
+    .mini-tag.outlier-high {
+      background: color-mix(in oklch, oklch(0.7 0.21 28) 24%, transparent);
+      color: oklch(0.84 0.15 28);
+    }
   </style>
 </head>
 <body>
@@ -897,8 +1151,16 @@
             <span id="arena-stage-badge" class="badge">Stage: Neon Dojo</span>
             <span id="arena-deck-badge" class="badge">Deck: Fibonacci</span>
             <span id="arena-role-badge" class="badge hidden"></span>
+            <span id="connection-status-badge" class="badge connection-badge" data-status="idle" aria-live="polite">Disconnected</span>
           </div>
           <button type="button" id="leave-room-btn" class="secondary-btn">Leave Room</button>
+        </div>
+
+        <div id="room-error-banner" class="error-banner hidden" role="alert"></div>
+
+        <div id="reconnect-banner" class="reconnect-banner hidden" role="status" aria-live="polite">
+          <p id="reconnect-message"></p>
+          <button type="button" id="reconnect-btn" class="primary-btn">Reconnect</button>
         </div>
 
         <div id="host-share-box" class="host-share-box hidden">
@@ -913,6 +1175,32 @@
             <button type="button" id="copy-link-btn" class="secondary-btn">Copy Link</button>
           </div>
         </div>
+
+        <div id="host-controls" class="host-controls hidden" aria-label="Host round controls">
+          <button type="button" id="reveal-btn" class="primary-btn" disabled>Reveal Scorecard</button>
+          <button type="button" id="reset-btn" class="secondary-btn">Reset Round</button>
+          <p id="host-controls-hint" class="host-controls-hint"></p>
+        </div>
+
+        <section id="scorecard-panel" class="scorecard-panel hidden" aria-label="Revealed team scorecard">
+          <div class="section-header-row">
+            <h2 class="roster-section-title">Team Scorecard</h2>
+            <div id="scorecard-stats" class="scorecard-stats hidden">
+              <span class="stat-pill">Average <strong id="stat-average"></strong></span>
+              <span class="stat-pill">Median <strong id="stat-median"></strong></span>
+            </div>
+          </div>
+          <div id="scorecard-list" class="scorecard-grid"></div>
+        </section>
+
+        <section id="voting-deck-section" class="voting-deck-section hidden" aria-label="Private voting deck">
+          <div class="section-header-row">
+            <h2 class="roster-section-title">Cast Your Private Vote</h2>
+            <span id="voting-status-note" class="empty-note"></span>
+          </div>
+          <div id="voting-deck" class="voting-deck" role="group" aria-label="Estimation cards"></div>
+          <p id="spectator-note" class="empty-note hidden">Spectator mode: follow the round from the crowd strip. Voting is disabled.</p>
+        </section>
 
         <div>
           <h2 class="roster-section-title">Fighters in Arena</h2>
@@ -1167,6 +1455,152 @@
         return raw ? raw.trim() : '';
       }
 
+      const TSHIRT_RANKS = { XS: 0, S: 1, M: 2, L: 3, XL: 4 };
+
+      function rankVoteValue(deckKey, rawValue) {
+        if (rawValue == null) {
+          return null;
+        }
+        const value = String(rawValue).trim();
+        if (!value || value === '?' || value === '☕') {
+          return null;
+        }
+        if (deckKey === 'tshirt') {
+          return Object.prototype.hasOwnProperty.call(TSHIRT_RANKS, value) ? TSHIRT_RANKS[value] : null;
+        }
+        const num = Number(value);
+        return Number.isFinite(num) ? num : null;
+      }
+
+      function formatStatistic(num) {
+        if (typeof num !== 'number' || !Number.isFinite(num)) {
+          return null;
+        }
+        const rounded = Math.round(num * 100) / 100;
+        const normalized = Object.is(rounded, -0) ? 0 : rounded;
+        return String(normalized);
+      }
+
+      function compareIdsLex(a, b) {
+        if (a < b) return -1;
+        if (a > b) return 1;
+        return 0;
+      }
+
+      function computeScorecardSummary(deckKey, users, votes) {
+        const safeDeck = DECKS[deckKey] ? deckKey : 'fib';
+        const userList = Array.isArray(users) ? users : [];
+        const voteMap = votes && typeof votes === 'object' ? votes : {};
+        const seenIds = new Set();
+        const entries = [];
+
+        userList.forEach(function (user) {
+          if (!user || !Object.prototype.hasOwnProperty.call(voteMap, user.id)) {
+            return;
+          }
+          seenIds.add(user.id);
+          const value = String(voteMap[user.id]);
+          const identity = decodeParticipantIdentity(user.name, user.id);
+          entries.push({
+            id: user.id,
+            displayName: identity.displayName,
+            role: identity.role,
+            fighter: identity.fighter,
+            value: value,
+            rank: rankVoteValue(safeDeck, value),
+            isLowOutlier: false,
+            isHighOutlier: false
+          });
+        });
+
+        Object.keys(voteMap).forEach(function (userId) {
+          if (seenIds.has(userId)) {
+            return;
+          }
+          const value = String(voteMap[userId]);
+          entries.push({
+            id: userId,
+            displayName: userId,
+            role: 'fighter',
+            fighter: null,
+            value: value,
+            rank: rankVoteValue(safeDeck, value),
+            isLowOutlier: false,
+            isHighOutlier: false
+          });
+        });
+
+        const rankable = entries.filter(function (entry) {
+          return entry.rank !== null;
+        });
+
+        let lowOutlierId = null;
+        let highOutlierId = null;
+
+        if (rankable.length >= 2) {
+          let minRank = rankable[0].rank;
+          let maxRank = rankable[0].rank;
+          for (let i = 1; i < rankable.length; i += 1) {
+            if (rankable[i].rank < minRank) minRank = rankable[i].rank;
+            if (rankable[i].rank > maxRank) maxRank = rankable[i].rank;
+          }
+          if (minRank < maxRank) {
+            const lows = rankable
+              .filter(function (entry) { return entry.rank === minRank; })
+              .sort(function (a, b) { return compareIdsLex(a.id, b.id); });
+            const highs = rankable
+              .filter(function (entry) { return entry.rank === maxRank; })
+              .sort(function (a, b) { return compareIdsLex(a.id, b.id); });
+            lowOutlierId = lows[0].id;
+            highOutlierId = highs[0].id;
+            entries.forEach(function (entry) {
+              entry.isLowOutlier = entry.id === lowOutlierId;
+              entry.isHighOutlier = entry.id === highOutlierId;
+            });
+          }
+        }
+
+        const showStats = safeDeck === 'fib' && rankable.length > 0;
+        let average = null;
+        let median = null;
+
+        if (showStats) {
+          const sorted = rankable
+            .map(function (entry) { return entry.rank; })
+            .sort(function (a, b) { return a - b; });
+          const sum = sorted.reduce(function (acc, n) { return acc + n; }, 0);
+          const mid = Math.floor(sorted.length / 2);
+          const medVal = sorted.length % 2 === 1
+            ? sorted[mid]
+            : (sorted[mid - 1] + sorted[mid]) / 2;
+          average = formatStatistic(sum / sorted.length);
+          median = formatStatistic(medVal);
+        }
+
+        return {
+          deck: safeDeck,
+          entries: entries,
+          lowOutlierId: lowOutlierId,
+          highOutlierId: highOutlierId,
+          average: average,
+          median: median,
+          showStats: showStats
+        };
+      }
+
+      function hasAnyVotes(roomState) {
+        return Boolean(
+          roomState &&
+          Array.isArray(roomState.users) &&
+          roomState.users.some(function (u) { return Boolean(u && u.hasVoted); })
+        );
+      }
+
+      function canRevealRound(roomState, isHost, isConnected) {
+        const connected = isConnected === undefined ? true : Boolean(isConnected);
+        return Boolean(isHost && connected && roomState && !roomState.revealed && hasAnyVotes(roomState));
+      }
+
       const PlanningBattleCore = {
         WS_ENDPOINT: WS_ENDPOINT,
         MAX_DISPLAY_NAME_LENGTH: MAX_DISPLAY_NAME_LENGTH,
@@ -1187,7 +1621,12 @@
         parseDeckStage: parseDeckStage,
         buildWebSocketUrl: buildWebSocketUrl,
         buildShareableUrl: buildShareableUrl,
-        readRoomCodeFromUrl: readRoomCodeFromUrl
+        readRoomCodeFromUrl: readRoomCodeFromUrl,
+        rankVoteValue: rankVoteValue,
+        formatStatistic: formatStatistic,
+        computeScorecardSummary: computeScorecardSummary,
+        hasAnyVotes: hasAnyVotes,
+        canRevealRound: canRevealRound
       };
 
       global.PlanningBattleCore = PlanningBattleCore;
@@ -1204,9 +1643,14 @@
         selectedDeck: 'fib',
         selectedStage: 'dojo',
         connecting: false,
+        connectionStatus: 'idle',
+        disconnectReason: null,
+        roomError: null,
         hasReceivedWelcome: false,
         myUserId: null,
         roomId: null,
+        lastSession: null,
+        localSelectedVote: null,
         roomState: null,
         socket: null
       };
@@ -1234,12 +1678,30 @@
         arenaStageBadge: document.getElementById('arena-stage-badge'),
         arenaDeckBadge: document.getElementById('arena-deck-badge'),
         arenaRoleBadge: document.getElementById('arena-role-badge'),
+        connectionStatusBadge: document.getElementById('connection-status-badge'),
+        roomErrorBanner: document.getElementById('room-error-banner'),
+        reconnectBanner: document.getElementById('reconnect-banner'),
+        reconnectMessage: document.getElementById('reconnect-message'),
+        reconnectBtn: document.getElementById('reconnect-btn'),
         leaveRoomBtn: document.getElementById('leave-room-btn'),
         hostShareBox: document.getElementById('host-share-box'),
         hostRoomCode: document.getElementById('host-room-code'),
         hostShareLink: document.getElementById('host-share-link'),
         copyCodeBtn: document.getElementById('copy-code-btn'),
         copyLinkBtn: document.getElementById('copy-link-btn'),
+        hostControls: document.getElementById('host-controls'),
+        revealBtn: document.getElementById('reveal-btn'),
+        resetBtn: document.getElementById('reset-btn'),
+        hostControlsHint: document.getElementById('host-controls-hint'),
+        scorecardPanel: document.getElementById('scorecard-panel'),
+        scorecardStats: document.getElementById('scorecard-stats'),
+        statAverage: document.getElementById('stat-average'),
+        statMedian: document.getElementById('stat-median'),
+        scorecardList: document.getElementById('scorecard-list'),
+        votingDeckSection: document.getElementById('voting-deck-section'),
+        votingStatusNote: document.getElementById('voting-status-note'),
+        votingDeck: document.getElementById('voting-deck'),
+        spectatorNote: document.getElementById('spectator-note'),
         fighterRoster: document.getElementById('fighter-roster'),
         spectatorStrip: document.getElementById('spectator-strip')
       };
@@ -1388,13 +1850,96 @@
         el.roomView.classList.toggle('hidden', view !== 'room');
       }
 
+      function isLocalSpectator() {
+        if (state.roomState && Array.isArray(state.roomState.users) && state.myUserId) {
+          const me = state.roomState.users.find(function (u) {
+            return u.id === state.myUserId;
+          });
+          if (me) {
+            return decodeParticipantIdentity(me.name, me.id).role === 'spectator';
+          }
+        }
+        return state.selectedRole === SPECTATOR_CODE;
+      }
+
+      function sendVote(cardValue) {
+        if (!state.socket || state.connectionStatus !== 'connected') {
+          return;
+        }
+        if (!state.roomState || state.roomState.revealed) {
+          return;
+        }
+        if (isLocalSpectator()) {
+          return;
+        }
+        const value = String(cardValue == null ? '' : cardValue).trim();
+        if (!value || value.length > 64) {
+          return;
+        }
+        state.localSelectedVote = value;
+        state.socket.send(JSON.stringify({ type: 'vote', value: value }));
+        renderRoom();
+      }
+
+      function sendReveal() {
+        const isHost = Boolean(state.myUserId && state.roomState && state.roomState.hostId === state.myUserId);
+        if (!canRevealRound(state.roomState, isHost, state.connectionStatus === 'connected')) {
+          return;
+        }
+        if (!state.socket) {
+          return;
+        }
+        state.socket.send(JSON.stringify({ type: 'reveal' }));
+      }
+
+      function sendReset() {
+        const isHost = Boolean(state.myUserId && state.roomState && state.roomState.hostId === state.myUserId);
+        if (!isHost || !state.socket || state.connectionStatus !== 'connected') {
+          return;
+        }
+        state.socket.send(JSON.stringify({ type: 'reset' }));
+      }
+
+      function renderConnectionUi() {
+        const status = state.connectionStatus;
+        el.connectionStatusBadge.dataset.status = status;
+        if (status === 'connected') {
+          el.connectionStatusBadge.textContent = 'Connected';
+        } else if (status === 'connecting') {
+          el.connectionStatusBadge.textContent = 'Connecting...';
+        } else {
+          el.connectionStatusBadge.textContent = 'Disconnected';
+        }
+
+        if (state.roomError) {
+          el.roomErrorBanner.textContent = state.roomError;
+          el.roomErrorBanner.classList.remove('hidden');
+        } else {
+          el.roomErrorBanner.textContent = '';
+          el.roomErrorBanner.classList.add('hidden');
+        }
+
+        if (state.disconnectReason && status !== 'connected') {
+          el.reconnectMessage.textContent = state.disconnectReason;
+          el.reconnectBtn.disabled = status === 'connecting';
+          el.reconnectBanner.classList.remove('hidden');
+        } else {
+          el.reconnectMessage.textContent = '';
+          el.reconnectBanner.classList.add('hidden');
+        }
+      }
+
       function renderRoom() {
+        renderConnectionUi();
         if (!state.roomState) {
           return;
         }
         const roomState = state.roomState;
         const parsed = parseDeckStage(roomState.deck);
         const isHost = Boolean(state.myUserId && roomState.hostId === state.myUserId);
+        const isConnected = state.connectionStatus === 'connected';
+        const isSpectator = isLocalSpectator();
+        const isRevealed = Boolean(roomState.revealed && roomState.votes !== null);
 
         el.roomView.setAttribute('data-stage', parsed.stage);
         el.arenaStageBadge.textContent = 'Stage: ' + parsed.stageLabel;
@@ -1406,10 +1951,121 @@
           el.hostRoomCode.textContent = state.roomId || '';
           el.hostShareLink.textContent = buildShareableUrl(global.location.href, state.roomId || '');
           el.hostShareBox.classList.remove('hidden');
+
+          el.hostControls.classList.remove('hidden');
+          el.revealBtn.disabled = !canRevealRound(roomState, isHost, isConnected);
+          el.resetBtn.disabled = !isConnected;
+          if (!isConnected) {
+            el.hostControlsHint.textContent = 'Reconnect to control the round.';
+          } else if (isRevealed) {
+            el.hostControlsHint.textContent = 'Scorecard revealed. Reset to start the next round.';
+          } else if (!hasAnyVotes(roomState)) {
+            el.hostControlsHint.textContent = 'Waiting for at least one vote before revealing.';
+          } else {
+            el.hostControlsHint.textContent = 'Ready to reveal team scorecard.';
+          }
         } else {
-          el.arenaRoleBadge.textContent = 'Participant';
+          el.arenaRoleBadge.textContent = isSpectator ? 'Spectator' : 'Participant';
           el.arenaRoleBadge.className = 'badge';
           el.hostShareBox.classList.add('hidden');
+          el.hostControls.classList.add('hidden');
+        }
+
+        // Voting deck section
+        el.votingDeckSection.classList.remove('hidden');
+        el.votingDeck.innerHTML = '';
+        if (isSpectator) {
+          el.votingDeck.classList.add('hidden');
+          el.spectatorNote.classList.remove('hidden');
+          el.votingStatusNote.textContent = '';
+        } else {
+          el.votingDeck.classList.remove('hidden');
+          el.spectatorNote.classList.add('hidden');
+          if (!isConnected) {
+            el.votingStatusNote.textContent = 'Disconnected. Reconnect to vote.';
+          } else if (isRevealed) {
+            el.votingStatusNote.textContent = 'Voting is locked until the Host resets the round.';
+          } else if (state.localSelectedVote) {
+            el.votingStatusNote.textContent = 'Your private vote is locked in. Pick another card to change it.';
+          } else {
+            el.votingStatusNote.textContent = 'Choose a card privately.';
+          }
+
+          parsed.cards.forEach(function (cardValue) {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            const isSelected = state.localSelectedVote === cardValue;
+            btn.className = 'vote-card-btn' + (isSelected ? ' selected' : '');
+            btn.dataset.card = cardValue;
+            btn.setAttribute('aria-pressed', String(isSelected));
+            btn.disabled = isRevealed || !isConnected;
+            btn.textContent = cardValue;
+            btn.addEventListener('click', function () {
+              sendVote(cardValue);
+            });
+            el.votingDeck.appendChild(btn);
+          });
+        }
+
+        // Revealed scorecard panel
+        el.scorecardList.innerHTML = '';
+        if (isRevealed) {
+          const summary = computeScorecardSummary(parsed.deck, roomState.users, roomState.votes);
+          el.scorecardPanel.classList.remove('hidden');
+
+          if (summary.showStats) {
+            el.statAverage.textContent = summary.average;
+            el.statMedian.textContent = summary.median;
+            el.scorecardStats.classList.remove('hidden');
+          } else {
+            el.statAverage.textContent = '';
+            el.statMedian.textContent = '';
+            el.scorecardStats.classList.add('hidden');
+          }
+
+          if (summary.entries.length === 0) {
+            const emptyVotes = document.createElement('p');
+            emptyVotes.className = 'empty-note';
+            emptyVotes.textContent = 'No votes were cast in this round.';
+            el.scorecardList.appendChild(emptyVotes);
+          } else {
+            summary.entries.forEach(function (entry) {
+              const row = document.createElement('div');
+              row.className = 'scorecard-entry' +
+                (entry.isLowOutlier ? ' is-outlier-low' : '') +
+                (entry.isHighOutlier ? ' is-outlier-high' : '');
+              row.dataset.userId = entry.id;
+
+              const meta = document.createElement('div');
+              meta.className = 'scorecard-entry-meta';
+
+              const nameEl = document.createElement('div');
+              nameEl.className = 'scorecard-entry-name';
+              nameEl.textContent = entry.displayName;
+              meta.appendChild(nameEl);
+
+              if (entry.isLowOutlier || entry.isHighOutlier) {
+                const tags = document.createElement('div');
+                tags.className = 'participant-tags';
+                const tag = document.createElement('span');
+                tag.className = 'mini-tag ' + (entry.isLowOutlier ? 'outlier-low' : 'outlier-high');
+                tag.textContent = entry.isLowOutlier ? 'Low Outlier' : 'High Outlier';
+                tags.appendChild(tag);
+                meta.appendChild(tags);
+              }
+
+              const voteEl = document.createElement('span');
+              voteEl.className = 'scorecard-vote';
+              voteEl.textContent = entry.value;
+
+              row.appendChild(meta);
+              row.appendChild(voteEl);
+              el.scorecardList.appendChild(row);
+            });
+          }
+        } else {
+          el.scorecardPanel.classList.add('hidden');
+          el.scorecardStats.classList.add('hidden');
         }
 
         const users = Array.isArray(roomState.users) ? roomState.users : [];
@@ -1423,6 +2079,7 @@
           const identity = decodeParticipantIdentity(user.name, user.id);
           const isSelf = user.id === state.myUserId;
           const userIsHost = user.id === roomState.hostId;
+          const isReady = Boolean(!isRevealed && user.hasVoted);
 
           if (identity.role === 'spectator') {
             spectatorCount += 1;
@@ -1458,8 +2115,11 @@
           fighterCount += 1;
           const fighter = identity.fighter;
           const card = document.createElement('div');
-          card.className = 'participant-card' + (isSelf ? ' is-self' : '');
+          card.className = 'participant-card' +
+            (isSelf ? ' is-self' : '') +
+            (isReady ? ' is-ready' : '');
           card.dataset.userId = user.id;
+          card.dataset.stance = isReady ? 'ready' : 'idle';
           card.style.setProperty('--fighter-primary', fighter.palette.primary);
           card.style.setProperty('--fighter-secondary', fighter.palette.secondary);
           card.style.setProperty('--fighter-accent', fighter.palette.accent);
@@ -1489,6 +2149,12 @@
 
           const tags = document.createElement('div');
           tags.className = 'participant-tags';
+          if (isReady) {
+            const readyTag = document.createElement('span');
+            readyTag.className = 'mini-tag ready';
+            readyTag.textContent = 'READY';
+            tags.appendChild(readyTag);
+          }
           if (userIsHost) {
             const hostTag = document.createElement('span');
             hostTag.className = 'mini-tag host';
@@ -1545,14 +2211,29 @@
       }
 
       function connectToRoom(options) {
+        const isReconnect = Boolean(options.isReconnect);
         closeSocketSilently();
         setEntryError(null);
-        setConnecting(true);
+        setConnecting(!isReconnect);
 
         state.hasReceivedWelcome = false;
         state.myUserId = null;
-        state.roomState = null;
+        state.localSelectedVote = null;
+        state.roomError = null;
+        state.connectionStatus = 'connecting';
         state.roomId = options.roomId;
+        state.lastSession = {
+          roomId: options.roomId,
+          roleCode: options.roleCode,
+          displayName: options.displayName
+        };
+
+        if (!isReconnect) {
+          state.roomState = null;
+          state.disconnectReason = null;
+        } else {
+          renderRoom();
+        }
 
         const wsUrl = buildWebSocketUrl(options);
         const socket = new global.WebSocket(wsUrl);
@@ -1572,27 +2253,66 @@
           if (msg.type === 'welcome' && typeof msg.userId === 'string') {
             state.hasReceivedWelcome = true;
             state.myUserId = msg.userId;
+            state.connectionStatus = 'connected';
             return;
           }
 
           if (msg.type === 'state') {
             state.roomState = msg;
+            state.connectionStatus = 'connected';
+            state.disconnectReason = null;
+            state.roomError = null;
+
+            const users = Array.isArray(msg.users) ? msg.users : [];
+            const myUser = state.myUserId
+              ? users.find(function (u) { return u.id === state.myUserId; })
+              : null;
+
+            if (msg.revealed && msg.votes && state.myUserId && Object.prototype.hasOwnProperty.call(msg.votes, state.myUserId)) {
+              state.localSelectedVote = String(msg.votes[state.myUserId]);
+            } else if (!myUser || !myUser.hasVoted) {
+              state.localSelectedVote = null;
+            }
+
             setConnecting(false);
             showView('room');
+            renderRoom();
+            return;
+          }
+
+          if (msg.type === 'error') {
+            state.roomError = typeof msg.message === 'string' ? msg.message : 'Action rejected by server.';
             renderRoom();
           }
         };
 
-        socket.onclose = function () {
+        socket.onclose = function (event) {
           if (state.socket !== socket) {
             return;
           }
           state.socket = null;
           setConnecting(false);
           if (!state.hasReceivedWelcome) {
+            if (isReconnect && state.roomState) {
+              state.connectionStatus = 'disconnected';
+              state.disconnectReason = 'Could not reconnect to the room. The server may still be starting or the room may be full. Try reconnecting again.';
+              renderRoom();
+              return;
+            }
+            state.connectionStatus = 'idle';
             showView('entry');
             setEntryError('Could not join the room. The room may be full or could not be reached.');
+            return;
           }
+
+          state.connectionStatus = 'disconnected';
+          const closeCode = event && typeof event.code === 'number' ? event.code : 0;
+          if (closeCode === 1001) {
+            state.disconnectReason = 'Server restarted (code 1001). Reconnect to rejoin the room as a fresh user without restoring previous Host status.';
+          } else {
+            state.disconnectReason = 'Connection lost. Reconnect to rejoin the room as a fresh user without restoring previous Host status.';
+          }
+          renderRoom();
         };
       }
 
@@ -1710,7 +2430,32 @@
           state.hasReceivedWelcome = false;
           state.myUserId = null;
           state.roomState = null;
+          state.localSelectedVote = null;
+          state.roomError = null;
+          state.disconnectReason = null;
+          state.connectionStatus = 'idle';
           showView('entry');
+        });
+
+        el.revealBtn.addEventListener('click', function () {
+          sendReveal();
+        });
+
+        el.resetBtn.addEventListener('click', function () {
+          sendReset();
+        });
+
+        el.reconnectBtn.addEventListener('click', function () {
+          if (!state.lastSession) {
+            return;
+          }
+          connectToRoom({
+            roomId: state.lastSession.roomId,
+            roleCode: state.lastSession.roleCode,
+            displayName: state.lastSession.displayName,
+            isCreate: false,
+            isReconnect: true
+          });
         });
 
         el.copyCodeBtn.addEventListener('click', function () {

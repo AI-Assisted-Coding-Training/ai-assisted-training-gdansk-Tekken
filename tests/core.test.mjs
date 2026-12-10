@@ -195,3 +195,158 @@ test('1.3 deck and stage encoding/parsing and shareable URL handling cover all 6
   assert.equal(core.readRoomCodeFromUrl(new URL(shareUrl).search), 'xk29-4plm');
   assert.equal(core.readRoomCodeFromUrl(''), '');
 });
+
+test('1.1 rankVoteValue ranks Fibonacci and T-shirt cards and excludes special or invalid cards', () => {
+  assert.equal(core.rankVoteValue('fib', '0'), 0);
+  assert.equal(core.rankVoteValue('fib', '1'), 1);
+  assert.equal(core.rankVoteValue('fib', '21'), 21);
+  assert.equal(core.rankVoteValue('fib', '?'), null);
+  assert.equal(core.rankVoteValue('fib', '☕'), null);
+  assert.equal(core.rankVoteValue('fib', 'XS'), null);
+  assert.equal(core.rankVoteValue('fib', ''), null);
+
+  assert.equal(core.rankVoteValue('tshirt', 'XS'), 0);
+  assert.equal(core.rankVoteValue('tshirt', 'S'), 1);
+  assert.equal(core.rankVoteValue('tshirt', 'M'), 2);
+  assert.equal(core.rankVoteValue('tshirt', 'L'), 3);
+  assert.equal(core.rankVoteValue('tshirt', 'XL'), 4);
+  assert.equal(core.rankVoteValue('tshirt', '?'), null);
+  assert.equal(core.rankVoteValue('tshirt', '☕'), null);
+  assert.equal(core.rankVoteValue('tshirt', '5'), null);
+});
+
+test('1.1 formatStatistic formats to at most two decimal places without trailing zeros', () => {
+  assert.equal(core.formatStatistic(7), '7');
+  assert.equal(core.formatStatistic(6.5), '6.5');
+  assert.equal(core.formatStatistic(7.25), '7.25');
+  assert.equal(core.formatStatistic(7.1), '7.1');
+  assert.equal(core.formatStatistic(7.333333), '7.33');
+  assert.equal(core.formatStatistic(-0), '0');
+  assert.equal(core.formatStatistic(NaN), null);
+});
+
+test('1.1 computeScorecardSummary computes Fibonacci average, median, outliers, and excludes special cards', () => {
+  const usersEven = [
+    { id: 'u1', name: '01|Alice', hasVoted: true },
+    { id: 'u2', name: '02|Bob', hasVoted: true },
+    { id: 'u3', name: '03|Cara', hasVoted: true },
+    { id: 'u4', name: '04|Dan', hasVoted: true }
+  ];
+  const evenSummary = core.computeScorecardSummary('fib', usersEven, {
+    u1: '3',
+    u2: '5',
+    u3: '8',
+    u4: '13'
+  });
+  assert.equal(evenSummary.showStats, true);
+  assert.equal(evenSummary.average, '7.25');
+  assert.equal(evenSummary.median, '6.5');
+  assert.equal(evenSummary.lowOutlierId, 'u1');
+  assert.equal(evenSummary.highOutlierId, 'u4');
+
+  const specialSummary = core.computeScorecardSummary('fib', usersEven, {
+    u1: '1',
+    u2: '13',
+    u3: '?',
+    u4: '☕'
+  });
+  assert.equal(specialSummary.showStats, true);
+  assert.equal(specialSummary.average, '7');
+  assert.equal(specialSummary.median, '7');
+  assert.equal(specialSummary.lowOutlierId, 'u1');
+  assert.equal(specialSummary.highOutlierId, 'u2');
+  assert.equal(specialSummary.entries.length, 4);
+  assert.equal(specialSummary.entries.find((e) => e.id === 'u3').isLowOutlier, false);
+  assert.equal(specialSummary.entries.find((e) => e.id === 'u4').isHighOutlier, false);
+});
+
+test('1.1 computeScorecardSummary breaks outlier ties by lexicographically smallest id and skips equal or single votes', () => {
+  const users = [
+    { id: 'user-b', name: '01|Alex', hasVoted: true },
+    { id: 'user-a', name: '02|Alex', hasVoted: true },
+    { id: 'user-d', name: '03|Sam', hasVoted: true },
+    { id: 'user-c', name: '04|Pat', hasVoted: true }
+  ];
+  const tieSummary = core.computeScorecardSummary('fib', users, {
+    'user-b': '1',
+    'user-a': '1',
+    'user-d': '5',
+    'user-c': '5'
+  });
+  assert.equal(tieSummary.lowOutlierId, 'user-a');
+  assert.equal(tieSummary.highOutlierId, 'user-c');
+  assert.equal(tieSummary.entries.find((e) => e.id === 'user-b').isLowOutlier, false);
+  assert.equal(tieSummary.entries.find((e) => e.id === 'user-d').isHighOutlier, false);
+
+  const equalSummary = core.computeScorecardSummary('fib', users.slice(0, 2), {
+    'user-b': '5',
+    'user-a': '5'
+  });
+  assert.equal(equalSummary.lowOutlierId, null);
+  assert.equal(equalSummary.highOutlierId, null);
+  assert.equal(equalSummary.average, '5');
+  assert.equal(equalSummary.median, '5');
+
+  const singleSummary = core.computeScorecardSummary('fib', users.slice(0, 1), {
+    'user-b': '8'
+  });
+  assert.equal(singleSummary.lowOutlierId, null);
+  assert.equal(singleSummary.highOutlierId, null);
+  assert.equal(singleSummary.average, '8');
+  assert.equal(singleSummary.median, '8');
+
+  const onlySpecialSummary = core.computeScorecardSummary('fib', users.slice(0, 2), {
+    'user-b': '?',
+    'user-a': '☕'
+  });
+  assert.equal(onlySpecialSummary.lowOutlierId, null);
+  assert.equal(onlySpecialSummary.highOutlierId, null);
+  assert.equal(onlySpecialSummary.showStats, false);
+  assert.equal(onlySpecialSummary.average, null);
+  assert.equal(onlySpecialSummary.median, null);
+});
+
+test('1.1 computeScorecardSummary ranks T-shirt sizes by deck order and omits average and median', () => {
+  const users = [
+    { id: 'u1', name: '01|Alice', hasVoted: true },
+    { id: 'u2', name: '02|Bob', hasVoted: true },
+    { id: 'u3', name: '03|Cara', hasVoted: true },
+    { id: 'u4', name: '04|Dan', hasVoted: true }
+  ];
+  const tshirtSummary = core.computeScorecardSummary('tshirt', users, {
+    u1: 'S',
+    u2: 'XL',
+    u3: 'XS',
+    u4: '?'
+  });
+  assert.equal(tshirtSummary.lowOutlierId, 'u3');
+  assert.equal(tshirtSummary.highOutlierId, 'u2');
+  assert.equal(tshirtSummary.showStats, false);
+  assert.equal(tshirtSummary.average, null);
+  assert.equal(tshirtSummary.median, null);
+});
+
+test('1.1 hasAnyVotes and canRevealRound gate Reveal on Host, connection, unrevealed state, and at least one vote', () => {
+  const noVotesState = {
+    revealed: false,
+    users: [
+      { id: 'u1', name: '01|Host', hasVoted: false },
+      { id: 'u2', name: 'SP|Observer', hasVoted: false }
+    ]
+  };
+  assert.equal(core.hasAnyVotes(noVotesState), false);
+  assert.equal(core.canRevealRound(noVotesState, true, true), false);
+
+  const votedState = {
+    revealed: false,
+    users: [
+      { id: 'u1', name: '01|Host', hasVoted: true },
+      { id: 'u2', name: 'SP|Observer', hasVoted: false }
+    ]
+  };
+  assert.equal(core.hasAnyVotes(votedState), true);
+  assert.equal(core.canRevealRound(votedState, true, true), true);
+  assert.equal(core.canRevealRound(votedState, false, true), false);
+  assert.equal(core.canRevealRound(votedState, true, false), false);
+  assert.equal(core.canRevealRound({ ...votedState, revealed: true }, true, true), false);
+});
