@@ -350,3 +350,207 @@ test('1.1 hasAnyVotes and canRevealRound gate Reveal on Host, connection, unreve
   assert.equal(core.canRevealRound(votedState, true, false), false);
   assert.equal(core.canRevealRound({ ...votedState, revealed: true }, true, true), false);
 });
+
+test('1.1 rankVotePosition ranks Fibonacci by deck index and T-shirt XS..XL as 0..4, trimming spaces and excluding specials', () => {
+  const fibExpected = [
+    ['0', 0], ['1', 1], ['2', 2], ['3', 3], ['5', 4], ['8', 5], ['13', 6], ['21', 7]
+  ];
+  for (const [card, pos] of fibExpected) {
+    assert.equal(core.rankVotePosition('fib', card), pos);
+    assert.equal(core.rankVotePosition('fib:dojo', `  ${card}  `), pos);
+  }
+  assert.equal(core.rankVotePosition('fib', '?'), null);
+  assert.equal(core.rankVotePosition('fib', '☕'), null);
+  assert.equal(core.rankVotePosition('fib', 'XS'), null);
+  assert.equal(core.rankVotePosition('fib', '4'), null);
+
+  const tshirtExpected = [['XS', 0], ['S', 1], ['M', 2], ['L', 3], ['XL', 4]];
+  for (const [card, pos] of tshirtExpected) {
+    assert.equal(core.rankVotePosition('tshirt', card), pos);
+    assert.equal(core.rankVotePosition('tshirt:roof', ` ${card} `), pos);
+  }
+  assert.equal(core.rankVotePosition('tshirt', '?'), null);
+  assert.equal(core.rankVotePosition('tshirt', '☕'), null);
+  assert.equal(core.rankVotePosition('tshirt', '5'), null);
+});
+
+test('1.1 classifyRevealedRound classifies consensus, NO CONTEST, 1/2/4-step spreads, T-shirts, whitespace, and special cards', () => {
+  const consensusFib = core.classifyRevealedRound('fib:dojo', { u1: ' 5 ', u2: '5' });
+  assert.equal(consensusFib.outcome, 'consensus');
+  assert.equal(consensusFib.spread, 0);
+  assert.equal(consensusFib.estimateCount, 2);
+  assert.equal(consensusFib.revealCallout, 'PERFECT!');
+  assert.deepEqual(Array.from(consensusFib.specialReactions), []);
+
+  const consensusWithSpecials = core.classifyRevealedRound('tshirt:temple', {
+    u1: 'M',
+    u2: '  M ',
+    u3: ' ? ',
+    u4: ' ☕ '
+  });
+  assert.equal(consensusWithSpecials.outcome, 'consensus');
+  assert.equal(consensusWithSpecials.spread, 0);
+  assert.equal(consensusWithSpecials.estimateCount, 2);
+  assert.equal(consensusWithSpecials.revealCallout, 'PERFECT!');
+  assert.deepEqual(Array.from(consensusWithSpecials.specialReactions), [
+    'FOG OF WAR — NEEDS CLARIFICATION',
+    'STAGE PAUSE — COFFEE BREAK'
+  ]);
+
+  const singleEstimate = core.classifyRevealedRound('fib:dojo', { u1: '8', u2: '?' });
+  assert.equal(singleEstimate.outcome, 'no_contest');
+  assert.equal(singleEstimate.estimateCount, 1);
+  assert.equal(singleEstimate.spread, null);
+  assert.equal(singleEstimate.revealCallout, 'NO CONTEST');
+  assert.deepEqual(Array.from(singleEstimate.specialReactions), ['FOG OF WAR — NEEDS CLARIFICATION']);
+
+  const spread1 = core.classifyRevealedRound('fib', { u1: '5', u2: '8' });
+  assert.equal(spread1.outcome, 'disagreement');
+  assert.equal(spread1.spread, 1);
+  assert.equal(spread1.revealCallout, null);
+
+  const spread2 = core.classifyRevealedRound('fib', { u1: '3', u2: '8' });
+  assert.equal(spread2.outcome, 'disagreement');
+  assert.equal(spread2.spread, 2);
+
+  const spread4 = core.classifyRevealedRound('fib', { u1: '1', u2: '8' });
+  assert.equal(spread4.outcome, 'disagreement');
+  assert.equal(spread4.spread, 4);
+
+  const tshirtSpread2 = core.classifyRevealedRound('tshirt:roof', { u1: 'S', u2: 'L', u3: '☕' });
+  assert.equal(tshirtSpread2.outcome, 'disagreement');
+  assert.equal(tshirtSpread2.spread, 2);
+  assert.deepEqual(Array.from(tshirtSpread2.specialReactions), ['STAGE PAUSE — COFFEE BREAK']);
+
+  const onlySpecials = core.classifyRevealedRound('fib', { u1: '?', u2: '☕' });
+  assert.equal(onlySpecials.outcome, 'none');
+  assert.equal(onlySpecials.estimateCount, 0);
+  assert.equal(onlySpecials.revealCallout, null);
+  assert.deepEqual(Array.from(onlySpecials.specialReactions), [
+    'FOG OF WAR — NEEDS CLARIFICATION',
+    'STAGE PAUSE — COFFEE BREAK'
+  ]);
+});
+
+test('1.1 updateComboState and classifyResetCallout compute combo transitions and reset callouts', () => {
+  const consensus = core.classifyRevealedRound('fib', { u1: '5', u2: '5' });
+  const spread1 = core.classifyRevealedRound('fib', { u1: '5', u2: '8' });
+  const spread2 = core.classifyRevealedRound('fib', { u1: '3', u2: '8' });
+  const noContest = core.classifyRevealedRound('fib', { u1: '5' });
+
+  const r1 = core.updateComboState(0, consensus);
+  assert.deepEqual({ ...r1 }, { count: 1, label: null });
+
+  const r2 = core.updateComboState(r1.count, consensus);
+  assert.deepEqual({ ...r2 }, { count: 2, label: '2x' });
+
+  const r3 = core.updateComboState(r2.count, spread1);
+  assert.deepEqual({ ...r3 }, { count: 3, label: '3x' });
+
+  const rNoContest = core.updateComboState(r3.count, noContest);
+  assert.deepEqual({ ...rNoContest }, { count: 3, label: '3x' });
+
+  const rReset = core.updateComboState(r3.count, spread2);
+  assert.deepEqual({ ...rReset }, { count: 0, label: null });
+
+  assert.equal(core.classifyResetCallout(spread2), 'REMATCH!');
+  assert.equal(core.classifyResetCallout(spread1), 'REMATCH!');
+  assert.equal(core.classifyResetCallout(consensus), 'GET READY FOR THE NEXT STORY!');
+  assert.equal(core.classifyResetCallout(noContest), null);
+  assert.equal(core.classifyResetCallout(null), null);
+});
+
+test('1.2 evaluateRoundTransition gates on revealed transitions, votes: null, repeated snapshots, and late joiners', () => {
+  const unrevealed = { type: 'state', deck: 'fib:dojo', revealed: false, votes: null, users: [] };
+  const consensusReveal = {
+    type: 'state',
+    deck: 'fib:dojo',
+    revealed: true,
+    votes: { u1: '5', u2: '5', u3: '?' },
+    users: []
+  };
+  const spread1Reveal = {
+    type: 'state',
+    deck: 'fib:dojo',
+    revealed: true,
+    votes: { u1: '5', u2: '8' },
+    users: []
+  };
+  const spread2Reveal = {
+    type: 'state',
+    deck: 'fib:dojo',
+    revealed: true,
+    votes: { u1: '3', u2: '8' },
+    users: []
+  };
+
+  // Pre-reveal updates with votes: null never trigger celebrations or combo changes
+  const initUnrevealed = core.evaluateRoundTransition(null, unrevealed, 0, null);
+  assert.equal(initUnrevealed.triggerReveal, false);
+  assert.equal(initUnrevealed.triggerReset, false);
+  assert.equal(initUnrevealed.combo.count, 0);
+
+  const preRevealUpdate = core.evaluateRoundTransition(unrevealed, unrevealed, 0, null);
+  assert.equal(preRevealUpdate.triggerReveal, false);
+  assert.equal(preRevealUpdate.triggerReset, false);
+  assert.equal(preRevealUpdate.combo.count, 0);
+
+  // votes: null even if revealed were true never triggers
+  const nullVotesReveal = core.evaluateRoundTransition(unrevealed, { ...consensusReveal, votes: null }, 0, null);
+  assert.equal(nullVotesReveal.triggerReveal, false);
+  assert.equal(nullVotesReveal.combo.count, 0);
+
+  // Round 1 consensus: combo 0 -> 1 (no label yet)
+  const r1 = core.evaluateRoundTransition(unrevealed, consensusReveal, 0, null);
+  assert.equal(r1.triggerReveal, true);
+  assert.equal(r1.classification.revealCallout, 'PERFECT!');
+  assert.deepEqual(Array.from(r1.classification.specialReactions), ['FOG OF WAR — NEEDS CLARIFICATION']);
+  assert.deepEqual({ ...r1.combo }, { count: 1, label: null });
+
+  // Repeated identical revealed snapshot does not replay or double-count combo
+  const dup = core.evaluateRoundTransition(consensusReveal, consensusReveal, r1.combo.count, r1.lastRevealedClassification);
+  assert.equal(dup.triggerReveal, false);
+  assert.equal(dup.triggerReset, false);
+  assert.deepEqual({ ...dup.combo }, { count: 1, label: null });
+
+  // Reset after consensus -> GET READY FOR THE NEXT STORY!
+  const reset1 = core.evaluateRoundTransition(consensusReveal, unrevealed, dup.combo.count, dup.lastRevealedClassification);
+  assert.equal(reset1.triggerReset, true);
+  assert.equal(reset1.resetCallout, 'GET READY FOR THE NEXT STORY!');
+  assert.equal(reset1.lastRevealedClassification, null);
+  assert.equal(reset1.combo.count, 1);
+
+  // Round 2 consensus: combo 1 -> 2 (2x label appears)
+  const r2 = core.evaluateRoundTransition(unrevealed, consensusReveal, reset1.combo.count, reset1.lastRevealedClassification);
+  assert.equal(r2.triggerReveal, true);
+  assert.deepEqual({ ...r2.combo }, { count: 2, label: '2x' });
+
+  const reset2 = core.evaluateRoundTransition(consensusReveal, unrevealed, r2.combo.count, r2.lastRevealedClassification);
+  assert.equal(reset2.resetCallout, 'GET READY FOR THE NEXT STORY!');
+
+  // Round 3 one-step spread: combo 2 -> 3 (3x)
+  const r3 = core.evaluateRoundTransition(unrevealed, spread1Reveal, reset2.combo.count, reset2.lastRevealedClassification);
+  assert.equal(r3.triggerReveal, true);
+  assert.deepEqual({ ...r3.combo }, { count: 3, label: '3x' });
+
+  // Reset after disagreement -> REMATCH!
+  const reset3 = core.evaluateRoundTransition(spread1Reveal, unrevealed, r3.combo.count, r3.lastRevealedClassification);
+  assert.equal(reset3.triggerReset, true);
+  assert.equal(reset3.resetCallout, 'REMATCH!');
+
+  // Round 4 two-step spread: combo resets to 0
+  const r4 = core.evaluateRoundTransition(unrevealed, spread2Reveal, reset3.combo.count, reset3.lastRevealedClassification);
+  assert.equal(r4.triggerReveal, true);
+  assert.deepEqual({ ...r4.combo }, { count: 0, label: null });
+
+  // Late joiner joining during revealed round: no reveal celebration or combo change, but caches snapshot for Reset
+  const lateJoin = core.evaluateRoundTransition(null, spread2Reveal, 0, null);
+  assert.equal(lateJoin.triggerReveal, false);
+  assert.equal(lateJoin.triggerReset, false);
+  assert.equal(lateJoin.combo.count, 0);
+  assert.equal(lateJoin.lastRevealedClassification.outcome, 'disagreement');
+
+  const lateJoinReset = core.evaluateRoundTransition(spread2Reveal, unrevealed, lateJoin.combo.count, lateJoin.lastRevealedClassification);
+  assert.equal(lateJoinReset.triggerReset, true);
+  assert.equal(lateJoinReset.resetCallout, 'REMATCH!');
+});

@@ -1052,6 +1052,138 @@
       background: color-mix(in oklch, oklch(0.7 0.21 28) 24%, transparent);
       color: oklch(0.84 0.15 28);
     }
+
+    .badge-combo {
+      border-color: oklch(0.84 0.16 88);
+      background: color-mix(in oklch, oklch(0.84 0.16 88) 22%, oklch(0.14 0.02 260));
+      color: oklch(0.92 0.14 88);
+      font-family: var(--font-display);
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      font-variant-numeric: tabular-nums;
+      box-shadow: 0 0 0 1px color-mix(in oklch, oklch(0.84 0.16 88) 40%, transparent);
+    }
+
+    .round-feedback-region {
+      display: flex;
+      flex-direction: column;
+      gap: 0.625rem;
+    }
+
+    .round-callout-banner {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding-block: 0.875rem;
+      padding-inline: 1.25rem;
+      border-radius: var(--radius-md);
+      border: 2px solid oklch(0.84 0.16 88);
+      background: oklch(0.14 0.02 260 / 0.94);
+      color: oklch(0.96 0.02 none);
+      font-family: var(--font-display);
+      font-size: clamp(1.2rem, 2.8vw, 1.85rem);
+      font-weight: 900;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      overflow: clip;
+    }
+
+    .round-callout-banner[data-variant="perfect"] {
+      border-color: oklch(0.86 0.17 88);
+      background: linear-gradient(
+        135deg,
+        color-mix(in oklch, oklch(0.84 0.16 88) 28%, oklch(0.14 0.02 260)),
+        oklch(0.14 0.02 260 / 0.95) 55%,
+        color-mix(in oklch, oklch(0.78 0.17 72) 26%, oklch(0.14 0.02 260))
+      );
+      color: oklch(0.94 0.14 88);
+      box-shadow:
+        0 0 0 2px color-mix(in oklch, oklch(0.86 0.17 88) 38%, transparent),
+        0 10px 28px color-mix(in oklch, oklch(0.82 0.16 85) 28%, transparent);
+    }
+
+    .round-callout-banner[data-variant="no-contest"] {
+      border-color: oklch(0.74 0.04 255);
+      background: color-mix(in oklch, oklch(0.32 0.03 255) 38%, oklch(0.14 0.02 260));
+      color: oklch(0.92 0.02 255);
+    }
+
+    .round-callout-banner[data-variant="rematch"] {
+      border-color: oklch(0.72 0.21 30);
+      background: linear-gradient(
+        135deg,
+        color-mix(in oklch, oklch(0.68 0.22 28) 28%, oklch(0.14 0.02 260)),
+        oklch(0.14 0.02 260 / 0.95)
+      );
+      color: oklch(0.92 0.14 40);
+      box-shadow: 0 0 0 2px color-mix(in oklch, oklch(0.72 0.21 30) 32%, transparent);
+    }
+
+    .round-callout-banner[data-variant="next-story"] {
+      border-color: oklch(0.78 0.16 150);
+      background: linear-gradient(
+        135deg,
+        color-mix(in oklch, oklch(0.76 0.16 150) 24%, oklch(0.14 0.02 260)),
+        oklch(0.14 0.02 260 / 0.95)
+      );
+      color: oklch(0.92 0.12 145);
+      box-shadow: 0 0 0 2px color-mix(in oklch, oklch(0.78 0.16 150) 30%, transparent);
+    }
+
+    .special-reactions-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+
+    .reaction-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding-block: 0.5rem;
+      padding-inline: 0.875rem;
+      border-radius: var(--radius-sm);
+      border: 2px solid oklch(0.74 0.14 235);
+      background: oklch(0.14 0.02 260 / 0.94);
+      font-family: var(--font-display);
+      font-size: clamp(0.84rem, 1.5vw, 0.96rem);
+      font-weight: 800;
+      letter-spacing: 0.05em;
+    }
+
+    .reaction-pill[data-reaction="fog-of-war"] {
+      border-color: oklch(0.76 0.15 235);
+      background: color-mix(in oklch, oklch(0.68 0.15 235) 20%, oklch(0.14 0.02 260));
+      color: oklch(0.92 0.1 230);
+    }
+
+    .reaction-pill[data-reaction="stage-pause"] {
+      border-color: oklch(0.8 0.14 72);
+      background: color-mix(in oklch, oklch(0.76 0.14 72) 22%, oklch(0.14 0.02 260));
+      color: oklch(0.94 0.1 76);
+    }
+
+    @keyframes pb-callout-pop {
+      0% {
+        opacity: 0;
+        transform: scale(0.94);
+      }
+      100% {
+        opacity: 1;
+        transform: scale(1);
+      }
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      .round-callout-banner:not(.hidden) {
+        animation: pb-callout-pop 220ms cubic-bezier(0.23, 1, 0.32, 1);
+      }
+
+      .reaction-pill {
+        animation: pb-callout-pop 180ms cubic-bezier(0.23, 1, 0.32, 1);
+      }
+    }
   </style>
 </head>
 <body>
@@ -1151,6 +1283,7 @@
             <span id="arena-stage-badge" class="badge">Stage: Neon Dojo</span>
             <span id="arena-deck-badge" class="badge">Deck: Fibonacci</span>
             <span id="arena-role-badge" class="badge hidden"></span>
+            <span id="combo-meter-badge" class="badge badge-combo hidden" aria-live="polite"></span>
             <span id="connection-status-badge" class="badge connection-badge" data-status="idle" aria-live="polite">Disconnected</span>
           </div>
           <button type="button" id="leave-room-btn" class="secondary-btn">Leave Room</button>
@@ -1181,6 +1314,11 @@
           <button type="button" id="reset-btn" class="secondary-btn">Reset Round</button>
           <p id="host-controls-hint" class="host-controls-hint"></p>
         </div>
+
+        <section id="round-feedback-region" class="round-feedback-region hidden" aria-label="Round outcome and special reactions">
+          <div id="round-callout-banner" class="round-callout-banner hidden" role="status" aria-live="polite"></div>
+          <div id="special-reactions-bar" class="special-reactions-bar hidden" role="status" aria-live="polite"></div>
+        </section>
 
         <section id="scorecard-panel" class="scorecard-panel hidden" aria-label="Revealed team scorecard">
           <div class="section-header-row">
@@ -1455,7 +1593,17 @@
         return raw ? raw.trim() : '';
       }
 
+      const FIB_POSITIONS = { '0': 0, '1': 1, '2': 2, '3': 3, '5': 4, '8': 5, '13': 6, '21': 7 };
       const TSHIRT_RANKS = { XS: 0, S: 1, M: 2, L: 3, XL: 4 };
+
+      const CALLOUTS = {
+        PERFECT: 'PERFECT!',
+        NO_CONTEST: 'NO CONTEST',
+        REMATCH: 'REMATCH!',
+        NEXT_STORY: 'GET READY FOR THE NEXT STORY!',
+        FOG_OF_WAR: 'FOG OF WAR — NEEDS CLARIFICATION',
+        STAGE_PAUSE: 'STAGE PAUSE — COFFEE BREAK'
+      };
 
       function rankVoteValue(deckKey, rawValue) {
         if (rawValue == null) {
@@ -1470,6 +1618,180 @@
         }
         const num = Number(value);
         return Number.isFinite(num) ? num : null;
+      }
+
+      function rankVotePosition(deckKey, rawValue) {
+        if (rawValue == null) {
+          return null;
+        }
+        const value = String(rawValue).trim();
+        if (!value || value === '?' || value === '☕') {
+          return null;
+        }
+        const safeDeck = DECKS[deckKey] ? deckKey : parseDeckStage(deckKey).deck;
+        if (safeDeck === 'tshirt') {
+          return Object.prototype.hasOwnProperty.call(TSHIRT_RANKS, value) ? TSHIRT_RANKS[value] : null;
+        }
+        return Object.prototype.hasOwnProperty.call(FIB_POSITIONS, value) ? FIB_POSITIONS[value] : null;
+      }
+
+      function classifyRevealedRound(deckOrCombined, votes) {
+        const safeDeck = DECKS[deckOrCombined] ? deckOrCombined : parseDeckStage(deckOrCombined).deck;
+        const voteMap = votes && typeof votes === 'object' ? votes : {};
+        const positions = [];
+        let hasQuestionMark = false;
+        let hasCoffeeBreak = false;
+
+        Object.keys(voteMap).forEach(function (userId) {
+          const raw = voteMap[userId];
+          const trimmed = raw == null ? '' : String(raw).trim();
+          if (trimmed === '?') {
+            hasQuestionMark = true;
+            return;
+          }
+          if (trimmed === '☕') {
+            hasCoffeeBreak = true;
+            return;
+          }
+          const pos = rankVotePosition(safeDeck, trimmed);
+          if (pos !== null) {
+            positions.push(pos);
+          }
+        });
+
+        const estimateCount = positions.length;
+        let spread = null;
+        if (estimateCount >= 2) {
+          let minPos = positions[0];
+          let maxPos = positions[0];
+          for (let i = 1; i < positions.length; i += 1) {
+            if (positions[i] < minPos) minPos = positions[i];
+            if (positions[i] > maxPos) maxPos = positions[i];
+          }
+          spread = maxPos - minPos;
+        }
+
+        let outcome = 'none';
+        let revealCallout = null;
+        if (estimateCount >= 2 && spread === 0) {
+          outcome = 'consensus';
+          revealCallout = CALLOUTS.PERFECT;
+        } else if (estimateCount === 1) {
+          outcome = 'no_contest';
+          revealCallout = CALLOUTS.NO_CONTEST;
+        } else if (estimateCount >= 2 && spread >= 1) {
+          outcome = 'disagreement';
+        }
+
+        const specialReactions = [];
+        if (hasQuestionMark) {
+          specialReactions.push(CALLOUTS.FOG_OF_WAR);
+        }
+        if (hasCoffeeBreak) {
+          specialReactions.push(CALLOUTS.STAGE_PAUSE);
+        }
+
+        return {
+          deck: safeDeck,
+          estimateCount: estimateCount,
+          spread: spread,
+          outcome: outcome,
+          revealCallout: revealCallout,
+          hasQuestionMark: hasQuestionMark,
+          hasCoffeeBreak: hasCoffeeBreak,
+          specialReactions: specialReactions
+        };
+      }
+
+      function updateComboState(currentCombo, classification) {
+        const base = typeof currentCombo === 'number' && Number.isFinite(currentCombo) && currentCombo > 0
+          ? Math.floor(currentCombo)
+          : 0;
+        let count = base;
+        if (classification && classification.estimateCount >= 2 && typeof classification.spread === 'number') {
+          if (classification.spread <= 1) {
+            count = base + 1;
+          } else if (classification.spread >= 2) {
+            count = 0;
+          }
+        }
+        return {
+          count: count,
+          label: count >= 2 ? count + 'x' : null
+        };
+      }
+
+      function classifyResetCallout(lastRevealedClassification) {
+        if (!lastRevealedClassification) {
+          return null;
+        }
+        if (lastRevealedClassification.outcome === 'disagreement') {
+          return CALLOUTS.REMATCH;
+        }
+        if (lastRevealedClassification.outcome === 'consensus') {
+          return CALLOUTS.NEXT_STORY;
+        }
+        return null;
+      }
+
+      function evaluateRoundTransition(prevState, nextState, currentCombo, lastRevealedClassification) {
+        const safeCombo = typeof currentCombo === 'number' && Number.isFinite(currentCombo) && currentCombo > 0
+          ? Math.floor(currentCombo)
+          : 0;
+        const unchangedCombo = {
+          count: safeCombo,
+          label: safeCombo >= 2 ? safeCombo + 'x' : null
+        };
+        const prevRevealed = Boolean(prevState && prevState.revealed);
+        const nextRevealed = Boolean(nextState && nextState.revealed);
+        const nextHasVotes = Boolean(nextState && nextState.votes && typeof nextState.votes === 'object');
+
+        if (!prevState) {
+          const initialSnapshot = nextRevealed && nextHasVotes
+            ? classifyRevealedRound(nextState.deck, nextState.votes)
+            : null;
+          return {
+            triggerReveal: false,
+            triggerReset: false,
+            classification: null,
+            resetCallout: null,
+            combo: unchangedCombo,
+            lastRevealedClassification: initialSnapshot
+          };
+        }
+
+        if (!prevRevealed && nextRevealed && nextHasVotes) {
+          const classification = classifyRevealedRound(nextState.deck, nextState.votes);
+          const combo = updateComboState(safeCombo, classification);
+          return {
+            triggerReveal: true,
+            triggerReset: false,
+            classification: classification,
+            resetCallout: null,
+            combo: combo,
+            lastRevealedClassification: classification
+          };
+        }
+
+        if (prevRevealed && !nextRevealed) {
+          return {
+            triggerReveal: false,
+            triggerReset: true,
+            classification: null,
+            resetCallout: classifyResetCallout(lastRevealedClassification),
+            combo: unchangedCombo,
+            lastRevealedClassification: null
+          };
+        }
+
+        return {
+          triggerReveal: false,
+          triggerReset: false,
+          classification: null,
+          resetCallout: null,
+          combo: unchangedCombo,
+          lastRevealedClassification: lastRevealedClassification || null
+        };
       }
 
       function formatStatistic(num) {
@@ -1622,7 +1944,13 @@
         buildWebSocketUrl: buildWebSocketUrl,
         buildShareableUrl: buildShareableUrl,
         readRoomCodeFromUrl: readRoomCodeFromUrl,
+        CALLOUTS: CALLOUTS,
         rankVoteValue: rankVoteValue,
+        rankVotePosition: rankVotePosition,
+        classifyRevealedRound: classifyRevealedRound,
+        updateComboState: updateComboState,
+        classifyResetCallout: classifyResetCallout,
+        evaluateRoundTransition: evaluateRoundTransition,
         formatStatistic: formatStatistic,
         computeScorecardSummary: computeScorecardSummary,
         hasAnyVotes: hasAnyVotes,
@@ -1652,6 +1980,14 @@
         lastSession: null,
         localSelectedVote: null,
         roomState: null,
+        connectionPrevState: null,
+        comboCount: 0,
+        lastRevealedClassification: null,
+        activeRevealCallout: null,
+        activeRevealOutcome: null,
+        activeSpecialReactions: [],
+        activeResetCallout: null,
+        resetCalloutTimer: null,
         socket: null
       };
 
@@ -1678,6 +2014,7 @@
         arenaStageBadge: document.getElementById('arena-stage-badge'),
         arenaDeckBadge: document.getElementById('arena-deck-badge'),
         arenaRoleBadge: document.getElementById('arena-role-badge'),
+        comboMeterBadge: document.getElementById('combo-meter-badge'),
         connectionStatusBadge: document.getElementById('connection-status-badge'),
         roomErrorBanner: document.getElementById('room-error-banner'),
         reconnectBanner: document.getElementById('reconnect-banner'),
@@ -1693,6 +2030,9 @@
         revealBtn: document.getElementById('reveal-btn'),
         resetBtn: document.getElementById('reset-btn'),
         hostControlsHint: document.getElementById('host-controls-hint'),
+        roundFeedbackRegion: document.getElementById('round-feedback-region'),
+        roundCalloutBanner: document.getElementById('round-callout-banner'),
+        specialReactionsBar: document.getElementById('special-reactions-bar'),
         scorecardPanel: document.getElementById('scorecard-panel'),
         scorecardStats: document.getElementById('scorecard-stats'),
         statAverage: document.getElementById('stat-average'),
@@ -1929,8 +2269,76 @@
         }
       }
 
+      function clearResetCalloutTimer() {
+        if (state.resetCalloutTimer !== null) {
+          clearTimeout(state.resetCalloutTimer);
+          state.resetCalloutTimer = null;
+        }
+      }
+
+      function clearRoundFeedback(resetCombo) {
+        clearResetCalloutTimer();
+        state.lastRevealedClassification = null;
+        state.activeRevealCallout = null;
+        state.activeRevealOutcome = null;
+        state.activeSpecialReactions = [];
+        state.activeResetCallout = null;
+        if (resetCombo) {
+          state.comboCount = 0;
+        }
+      }
+
+      function renderRoundFeedback() {
+        if (state.comboCount >= 2) {
+          el.comboMeterBadge.textContent = 'COMBO ' + state.comboCount + 'x';
+          el.comboMeterBadge.dataset.combo = state.comboCount + 'x';
+          el.comboMeterBadge.classList.remove('hidden');
+        } else {
+          el.comboMeterBadge.textContent = '';
+          delete el.comboMeterBadge.dataset.combo;
+          el.comboMeterBadge.classList.add('hidden');
+        }
+
+        const calloutText = state.activeResetCallout || state.activeRevealCallout;
+        if (calloutText) {
+          let variant = 'no-contest';
+          if (calloutText === CALLOUTS.PERFECT) {
+            variant = 'perfect';
+          } else if (calloutText === CALLOUTS.REMATCH) {
+            variant = 'rematch';
+          } else if (calloutText === CALLOUTS.NEXT_STORY) {
+            variant = 'next-story';
+          }
+          el.roundCalloutBanner.textContent = calloutText;
+          el.roundCalloutBanner.dataset.variant = variant;
+          el.roundCalloutBanner.classList.remove('hidden');
+        } else {
+          el.roundCalloutBanner.textContent = '';
+          delete el.roundCalloutBanner.dataset.variant;
+          el.roundCalloutBanner.classList.add('hidden');
+        }
+
+        el.specialReactionsBar.innerHTML = '';
+        if (state.activeSpecialReactions.length > 0) {
+          state.activeSpecialReactions.forEach(function (reactionText) {
+            const pill = document.createElement('span');
+            pill.className = 'reaction-pill';
+            pill.dataset.reaction = reactionText === CALLOUTS.FOG_OF_WAR ? 'fog-of-war' : 'stage-pause';
+            pill.textContent = reactionText;
+            el.specialReactionsBar.appendChild(pill);
+          });
+          el.specialReactionsBar.classList.remove('hidden');
+        } else {
+          el.specialReactionsBar.classList.add('hidden');
+        }
+
+        const hasAnyFeedback = Boolean(calloutText || state.activeSpecialReactions.length > 0);
+        el.roundFeedbackRegion.classList.toggle('hidden', !hasAnyFeedback);
+      }
+
       function renderRoom() {
         renderConnectionUi();
+        renderRoundFeedback();
         if (!state.roomState) {
           return;
         }
@@ -2221,6 +2629,8 @@
         state.localSelectedVote = null;
         state.roomError = null;
         state.connectionStatus = 'connecting';
+        state.connectionPrevState = null;
+        clearRoundFeedback(!isReconnect);
         state.roomId = options.roomId;
         state.lastSession = {
           roomId: options.roomId,
@@ -2258,6 +2668,37 @@
           }
 
           if (msg.type === 'state') {
+            const transition = evaluateRoundTransition(
+              state.connectionPrevState,
+              msg,
+              state.comboCount,
+              state.lastRevealedClassification
+            );
+            state.connectionPrevState = msg;
+            state.comboCount = transition.combo.count;
+            state.lastRevealedClassification = transition.lastRevealedClassification;
+
+            if (transition.triggerReveal) {
+              clearResetCalloutTimer();
+              state.activeResetCallout = null;
+              state.activeRevealCallout = transition.classification.revealCallout;
+              state.activeRevealOutcome = transition.classification.outcome;
+              state.activeSpecialReactions = transition.classification.specialReactions.slice();
+            } else if (transition.triggerReset) {
+              clearResetCalloutTimer();
+              state.activeRevealCallout = null;
+              state.activeRevealOutcome = null;
+              state.activeSpecialReactions = [];
+              state.activeResetCallout = transition.resetCallout;
+              if (state.activeResetCallout) {
+                state.resetCalloutTimer = setTimeout(function () {
+                  state.resetCalloutTimer = null;
+                  state.activeResetCallout = null;
+                  renderRoundFeedback();
+                }, 3500);
+              }
+            }
+
             state.roomState = msg;
             state.connectionStatus = 'connected';
             state.disconnectReason = null;
@@ -2430,10 +2871,13 @@
           state.hasReceivedWelcome = false;
           state.myUserId = null;
           state.roomState = null;
+          state.connectionPrevState = null;
           state.localSelectedVote = null;
           state.roomError = null;
           state.disconnectReason = null;
           state.connectionStatus = 'idle';
+          clearRoundFeedback(true);
+          renderRoundFeedback();
           showView('entry');
         });
 
