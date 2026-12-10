@@ -180,7 +180,8 @@ test('2.1 & 2.2 fighter selection, Spectator role, and display name validation b
 
     const initial = await page.eval(`(() => ({
       fighterCount: document.querySelectorAll('#fighter-grid .fighter-card').length,
-      svgCount: document.querySelectorAll('#fighter-grid .fighter-card svg').length,
+      portraitImgCount: document.querySelectorAll('#fighter-grid .fighter-card img').length,
+      allPortraitsInline: [...document.querySelectorAll('#fighter-grid .fighter-card img')].every((img) => img.src.startsWith('data:image/webp;base64,')),
       spectatorSvg: Boolean(document.querySelector('#spectator-btn svg')),
       selectedFighter: document.querySelector('#fighter-grid .fighter-card.selected')?.dataset.code,
       defaultDeck: document.querySelector('#deck-options .choice-btn.selected')?.dataset.deck,
@@ -188,7 +189,8 @@ test('2.1 & 2.2 fighter selection, Spectator role, and display name validation b
     }))()`);
 
     assert.equal(initial.fighterCount, 7);
-    assert.equal(initial.svgCount, 7);
+    assert.equal(initial.portraitImgCount, 7);
+    assert.equal(initial.allPortraitsInline, true);
     assert.equal(initial.spectatorSvg, true);
     assert.equal(initial.selectedFighter, '01');
     assert.equal(initial.defaultDeck, 'fib');
@@ -332,7 +334,8 @@ test('3.1, 3.2, 4.1, 4.2 room creation, shareable link pre-fill, join validation
         hostBoxHidden: document.getElementById('host-share-box').classList.contains('hidden'),
         cards,
         spectators,
-        imgCount: document.querySelectorAll('#fighter-roster img').length
+        avatarImgCount: document.querySelectorAll('#fighter-roster .participant-avatar img').length,
+        xssImgCount: document.querySelectorAll('#fighter-roster .participant-name img').length
       };
     })()`);
 
@@ -341,7 +344,8 @@ test('3.1, 3.2, 4.1, 4.2 room creation, shareable link pre-fill, join validation
     assert.equal(joinerRoom.stageBadge, 'Stage: Monolith Temple');
     assert.equal(joinerRoom.deckBadge, 'Deck: T-Shirt Sizes');
     assert.equal(joinerRoom.hostBoxHidden, true);
-    assert.equal(joinerRoom.imgCount, 0);
+    assert.equal(joinerRoom.avatarImgCount, 4);
+    assert.equal(joinerRoom.xssImgCount, 0);
     assert.equal(joinerRoom.cards.length, 4);
     assert.equal(joinerRoom.cards[0].userId, 'u-1');
     assert.equal(joinerRoom.cards[0].name, 'Kasia');
