@@ -797,6 +797,21 @@ test('3.1 & 3.2 Host controls, zero-vote disable, live Host handoff, revealed sc
         votes: { 'u-b': '1', 'u-a': '1', 'u-2': '13', 'u-q': '?' }
       });
 
+      return {
+        nonHostControlsHidden,
+        hostControlsVisibleAfterHandoff,
+        revealDisabledWithZeroVotes,
+        revealEnabledWithVotes
+      };
+    })()`);
+
+    await page.waitFor(
+      () => page.eval(`!document.getElementById('scorecard-panel').classList.contains('hidden')`),
+      6000
+    );
+
+    const postClash = await page.eval(`(() => {
+      const ws = window.__mockSockets[0];
       const fibEntries = [...document.querySelectorAll('#scorecard-list .scorecard-entry')].map((row) => ({
         id: row.dataset.userId,
         name: row.querySelector('.scorecard-entry-name').textContent,
@@ -833,10 +848,6 @@ test('3.1 & 3.2 Host controls, zero-vote disable, live Host handoff, revealed sc
       }));
 
       return {
-        nonHostControlsHidden,
-        hostControlsVisibleAfterHandoff,
-        revealDisabledWithZeroVotes,
-        revealEnabledWithVotes,
         sentMessages: ws.sent,
         fibEntries,
         fibStatsVisible,
@@ -851,18 +862,18 @@ test('3.1 & 3.2 Host controls, zero-vote disable, live Host handoff, revealed sc
     assert.equal(result.hostControlsVisibleAfterHandoff, true);
     assert.equal(result.revealDisabledWithZeroVotes, true);
     assert.equal(result.revealEnabledWithVotes, true);
-    assert.deepEqual(result.sentMessages, [{ type: 'reveal' }, { type: 'reset' }]);
-    assert.equal(result.fibStatsVisible, true);
-    assert.equal(result.fibAvg, '5');
-    assert.equal(result.fibMed, '1');
-    assert.equal(result.fibEntries.length, 4);
-    assert.equal(result.fibEntries.find((e) => e.id === 'u-a').low, true);
-    assert.equal(result.fibEntries.find((e) => e.id === 'u-b').low, false);
-    assert.equal(result.fibEntries.find((e) => e.id === 'u-2').high, true);
-    assert.equal(result.fibEntries.find((e) => e.id === 'u-q').vote, '?');
-    assert.equal(result.tshirtStatsHidden, true);
-    assert.equal(result.tshirtEntries.find((e) => e.id === 'u-2').low, true);
-    assert.equal(result.tshirtEntries.find((e) => e.id === 'u-1').high, true);
+    assert.deepEqual(postClash.sentMessages, [{ type: 'reveal' }, { type: 'reset' }]);
+    assert.equal(postClash.fibStatsVisible, true);
+    assert.equal(postClash.fibAvg, '5');
+    assert.equal(postClash.fibMed, '1');
+    assert.equal(postClash.fibEntries.length, 4);
+    assert.equal(postClash.fibEntries.find((e) => e.id === 'u-a').low, true);
+    assert.equal(postClash.fibEntries.find((e) => e.id === 'u-b').low, false);
+    assert.equal(postClash.fibEntries.find((e) => e.id === 'u-2').high, true);
+    assert.equal(postClash.fibEntries.find((e) => e.id === 'u-q').vote, '?');
+    assert.equal(postClash.tshirtStatsHidden, true);
+    assert.equal(postClash.tshirtEntries.find((e) => e.id === 'u-2').low, true);
+    assert.equal(postClash.tshirtEntries.find((e) => e.id === 'u-1').high, true);
     assert.equal(page.consoleErrors.length, 0);
   } finally {
     await page.close();
@@ -1388,3 +1399,322 @@ test('3.1 celebrations, callouts, combo badge, and special reactions render legi
   }
 });
 
+test('3.1 clash controller: qualifying reveal, no-clash skip, mid-clash disconnect completion, and Host reset cancellation', async () => {
+  const page = await openTab(chrome.debugPort);
+  try {
+    await page.navigate(`${baseUrl}?room=clash-3101`, MOCK_WS_INIT_SCRIPT);
+
+    const initialCheck = await page.eval(`(() => {
+      document.getElementById('display-name-input').value = 'Host';
+      document.getElementById('entry-form').dispatchEvent(new Event('submit', { cancelable: true }));
+      const ws = window.__mockSockets[0];
+      ws.emitMessage({ type: 'welcome', userId: 'u-1' });
+
+      // Start unrevealed
+      ws.emitMessage({
+        type: 'state',
+        hostId: 'u-1',
+        revealed: false,
+        deck: 'fib:dojo',
+        users: [
+          { id: 'u-1', name: '01|Host', hasVoted: true },
+          { id: 'u-2', name: '02|Beta', hasVoted: true },
+          { id: 'u-3', name: '03|Gamma', hasVoted: true }
+        ],
+        votes: null
+      });
+
+      // Consensus reveal -> no clash, scorecard appears immediately
+      ws.emitMessage({
+        type: 'state',
+        hostId: 'u-1',
+        revealed: true,
+        deck: 'fib:dojo',
+        users: [
+          { id: 'u-1', name: '01|Host', hasVoted: true },
+          { id: 'u-2', name: '02|Beta', hasVoted: true },
+          { id: 'u-3', name: '03|Gamma', hasVoted: true }
+        ],
+        votes: { 'u-1': '5', 'u-2': '5', 'u-3': '?' }
+      });
+      const consensusClashHidden = document.getElementById('clash-stage').classList.contains('hidden');
+      const consensusScorecardVisible = !document.getElementById('scorecard-panel').classList.contains('hidden');
+
+      // Reset -> false
+      ws.emitMessage({
+        type: 'state',
+        hostId: 'u-1',
+        revealed: false,
+        deck: 'fib:dojo',
+        users: [
+          { id: 'u-1', name: '01|Host', hasVoted: true },
+          { id: 'u-2', name: '02|Beta', hasVoted: true },
+          { id: 'u-3', name: '03|Gamma', hasVoted: true }
+        ],
+        votes: null
+      });
+
+      // Qualifying reveal (1 vs 21 -> Critical Gap!) with tied low corner (u-1, u-2)
+      ws.emitMessage({
+        type: 'state',
+        hostId: 'u-1',
+        revealed: true,
+        deck: 'fib:dojo',
+        users: [
+          { id: 'u-1', name: '01|Host', hasVoted: true },
+          { id: 'u-2', name: '02|Beta', hasVoted: true },
+          { id: 'u-3', name: '03|Gamma', hasVoted: true }
+        ],
+        votes: { 'u-1': '1', 'u-2': '1', 'u-3': '21' }
+      });
+
+      const clashVisible = !document.getElementById('clash-stage').classList.contains('hidden');
+      const scorecardHiddenDuringClash = document.getElementById('scorecard-panel').classList.contains('hidden');
+      const intensity = document.getElementById('clash-stage').dataset.intensity;
+      const intensityLabel = document.getElementById('clash-intensity-label').textContent;
+      const leftId = document.getElementById('clash-left-corner').dataset.userId;
+      const rightId = document.getElementById('clash-right-corner').dataset.userId;
+      const leftAlly = document.querySelector('#clash-left-corner .clash-ally-badge')?.textContent || '';
+
+      // Host reset mid-clash stops playback immediately
+      ws.emitMessage({
+        type: 'state',
+        hostId: 'u-1',
+        revealed: false,
+        deck: 'fib:dojo',
+        users: [
+          { id: 'u-1', name: '01|Host', hasVoted: false },
+          { id: 'u-2', name: '02|Beta', hasVoted: false },
+          { id: 'u-3', name: '03|Gamma', hasVoted: false }
+        ],
+        votes: null
+      });
+      const clashHiddenAfterReset = document.getElementById('clash-stage').classList.contains('hidden');
+
+      // Reveal again (5 vs 8 -> Minor Skirmish, 2400ms) and immediately drop connection mid-clash
+      ws.emitMessage({
+        type: 'state',
+        hostId: 'u-1',
+        revealed: true,
+        deck: 'fib:dojo',
+        users: [
+          { id: 'u-1', name: '01|Host', hasVoted: true },
+          { id: 'u-2', name: '02|Beta', hasVoted: true }
+        ],
+        votes: { 'u-1': '5', 'u-2': '8' }
+      });
+      const minorStarted = !document.getElementById('clash-stage').classList.contains('hidden') &&
+        document.getElementById('clash-stage').dataset.intensity === 'minor';
+      ws.emitClose(1006);
+      const stillPlayingAfterDisconnect = !document.getElementById('clash-stage').classList.contains('hidden');
+      const reconnectVisible = !document.getElementById('reconnect-banner').classList.contains('hidden');
+
+      return {
+        consensusClashHidden,
+        consensusScorecardVisible,
+        clashVisible,
+        scorecardHiddenDuringClash,
+        intensity,
+        intensityLabel,
+        leftId,
+        rightId,
+        leftAlly,
+        clashHiddenAfterReset,
+        minorStarted,
+        stillPlayingAfterDisconnect,
+        reconnectVisible
+      };
+    })()`);
+
+    assert.equal(initialCheck.consensusClashHidden, true);
+    assert.equal(initialCheck.consensusScorecardVisible, true);
+    assert.equal(initialCheck.clashVisible, true);
+    assert.equal(initialCheck.scorecardHiddenDuringClash, true);
+    assert.equal(initialCheck.intensity, 'critical');
+    assert.equal(initialCheck.intensityLabel, 'Critical Gap!');
+    assert.equal(initialCheck.leftId, 'u-1');
+    assert.equal(initialCheck.rightId, 'u-3');
+    assert.match(initialCheck.leftAlly, /Beta/);
+    assert.equal(initialCheck.clashHiddenAfterReset, true);
+    assert.equal(initialCheck.minorStarted, true);
+    assert.equal(initialCheck.stillPlayingAfterDisconnect, true);
+    assert.equal(initialCheck.reconnectVisible, true);
+
+    // Confirm the disconnected tab finishes the Minor Skirmish locally within 4s and shows idle corner stances
+    const startedAt = Date.now();
+    const settled = await page.waitFor(() =>
+      page.eval(`(() => {
+        if (document.getElementById('scorecard-panel').classList.contains('hidden')) return false;
+        const corners = [...document.querySelectorAll('#clash-settled-corners .settled-corner-card')].map((el) => ({
+          corner: el.dataset.corner,
+          userId: el.dataset.userId,
+          stance: el.dataset.stance
+        }));
+        return {
+          clashHidden: document.getElementById('clash-stage').classList.contains('hidden'),
+          corners
+        };
+      })()`),
+      4000
+    );
+    const elapsedMs = Date.now() - startedAt;
+    assert.ok(elapsedMs <= 4000, `Expected local clash completion <= 4000ms, got ${elapsedMs}ms`);
+    assert.equal(settled.clashHidden, true);
+    assert.equal(settled.corners.length, 2);
+    assert.equal(settled.corners[0].stance, 'idle');
+    assert.equal(settled.corners[1].stance, 'idle');
+    assert.equal(page.consoleErrors.length, 0);
+  } finally {
+    await page.close();
+  }
+});
+
+test('4.1 live backend 4-tab E2E: identical deterministic clash across Host, 2 Participants, and Spectator, local finish on disconnect, and Reset stop/restart', async () => {
+  const hostTab = await openTab(chrome.debugPort);
+  const p1Tab = await openTab(chrome.debugPort);
+  const p2Tab = await openTab(chrome.debugPort);
+  const specTab = await openTab(chrome.debugPort);
+
+  try {
+    await hostTab.navigate(baseUrl);
+    await hostTab.eval(`(() => {
+      document.getElementById('display-name-input').value = 'Host';
+      document.getElementById('entry-form').dispatchEvent(new Event('submit', { cancelable: true }));
+    })()`);
+    const shareLink = await hostTab.waitFor(() =>
+      hostTab.eval(`!document.getElementById('room-view').classList.contains('hidden') && document.getElementById('host-share-link').textContent`)
+    );
+
+    await p1Tab.navigate(shareLink);
+    await p1Tab.eval(`(() => {
+      document.getElementById('display-name-input').value = 'Ada';
+      document.querySelector('#fighter-grid [data-code="02"]').click();
+      document.getElementById('entry-form').dispatchEvent(new Event('submit', { cancelable: true }));
+    })()`);
+
+    await p2Tab.navigate(shareLink);
+    await p2Tab.eval(`(() => {
+      document.getElementById('display-name-input').value = 'Ben';
+      document.querySelector('#fighter-grid [data-code="03"]').click();
+      document.getElementById('entry-form').dispatchEvent(new Event('submit', { cancelable: true }));
+    })()`);
+
+    await specTab.navigate(shareLink);
+    await specTab.eval(`(() => {
+      document.getElementById('spectator-btn').click();
+      document.getElementById('display-name-input').value = 'Watcher';
+      document.getElementById('entry-form').dispatchEvent(new Event('submit', { cancelable: true }));
+    })()`);
+
+    await hostTab.waitFor(() =>
+      hostTab.eval(`document.querySelectorAll('#fighter-roster .participant-card').length === 3 && document.querySelectorAll('#spectator-strip .spectator-pill').length === 1`)
+    );
+
+    // Host and Ada both vote 1 (tied low corner); Ben votes 21 (Critical Gap!)
+    await hostTab.eval(`document.querySelector('#voting-deck [data-card="1"]').click()`);
+    await p1Tab.eval(`document.querySelector('#voting-deck [data-card="1"]').click()`);
+    await p2Tab.eval(`document.querySelector('#voting-deck [data-card="21"]').click()`);
+
+    await hostTab.waitFor(() =>
+      hostTab.eval(`document.querySelectorAll('#fighter-roster .participant-card.is-ready').length === 3`)
+    );
+
+    const revealStart = Date.now();
+    await hostTab.eval(`document.getElementById('reveal-btn').click()`);
+
+    // Every tab renders the exact same clash snapshot
+    const readClashSnapshot = (tab) =>
+      tab.waitFor(() =>
+        tab.eval(`(() => {
+          const stage = document.getElementById('clash-stage');
+          if (stage.classList.contains('hidden')) return false;
+          return {
+            intensity: stage.dataset.intensity,
+            label: document.getElementById('clash-intensity-label').textContent,
+            seed: stage.dataset.seed,
+            leftId: document.getElementById('clash-left-corner').dataset.userId,
+            rightId: document.getElementById('clash-right-corner').dataset.userId,
+            leftAlly: document.querySelector('#clash-left-corner .clash-ally-badge')?.textContent || '',
+            rightAlly: document.querySelector('#clash-right-corner .clash-ally-badge')?.textContent || ''
+          };
+        })()`)
+      );
+
+    const [hostSnap, p1Snap, p2Snap, specSnap] = await Promise.all([
+      readClashSnapshot(hostTab),
+      readClashSnapshot(p1Tab),
+      readClashSnapshot(p2Tab),
+      readClashSnapshot(specTab)
+    ]);
+
+    assert.equal(hostSnap.intensity, 'critical');
+    assert.equal(hostSnap.label, 'Critical Gap!');
+    assert.deepEqual(p1Snap, hostSnap);
+    assert.deepEqual(p2Snap, hostSnap);
+    assert.deepEqual(specSnap, hostSnap);
+    assert.ok(hostSnap.leftAlly.length > 0, 'Expected ally badge on tied low corner');
+
+    // All tabs hand over to scorecard with idle corner stances within 4 seconds
+    const waitSettled = (tab) =>
+      tab.waitFor(() =>
+        tab.eval(`(() => {
+          if (document.getElementById('scorecard-panel').classList.contains('hidden')) return false;
+          const cards = [...document.querySelectorAll('#clash-settled-corners .settled-corner-card')];
+          return cards.length === 2 && cards.every((c) => c.dataset.stance === 'idle');
+        })()`),
+        5000
+      );
+
+    await Promise.all([waitSettled(hostTab), waitSettled(p1Tab), waitSettled(p2Tab), waitSettled(specTab)]);
+    assert.ok(Date.now() - revealStart <= 5500);
+
+    // Round 2: Reset, vote 5 vs 8 (Minor Skirmish), reveal, then Reset mid-clash -> all tabs stop immediately
+    await hostTab.eval(`document.getElementById('reset-btn').click()`);
+    await p1Tab.waitFor(() => p1Tab.eval(`document.getElementById('scorecard-panel').classList.contains('hidden')`));
+
+    await hostTab.eval(`document.querySelector('#voting-deck [data-card="5"]').click()`);
+    await p1Tab.eval(`document.querySelector('#voting-deck [data-card="8"]').click()`);
+    await hostTab.waitFor(() =>
+      hostTab.eval(`document.querySelectorAll('#fighter-roster .participant-card.is-ready').length === 2`)
+    );
+
+    await hostTab.eval(`document.getElementById('reveal-btn').click()`);
+    await Promise.all([readClashSnapshot(hostTab), readClashSnapshot(p1Tab), readClashSnapshot(specTab)]);
+
+    // Press Reset during the clash -> all tabs stop it
+    await hostTab.eval(`document.getElementById('reset-btn').click()`);
+    await Promise.all([
+      hostTab.waitFor(() => hostTab.eval(`document.getElementById('clash-stage').classList.contains('hidden')`)),
+      p1Tab.waitFor(() => p1Tab.eval(`document.getElementById('clash-stage').classList.contains('hidden')`)),
+      specTab.waitFor(() => specTab.eval(`document.getElementById('clash-stage').classList.contains('hidden')`))
+    ]);
+
+    // Round 3: Vote 0 vs 2 (Counter Hit!), reveal, interrupt p2Tab network mid-clash -> p2Tab finishes locally
+    await hostTab.eval(`document.querySelector('#voting-deck [data-card="0"]').click()`);
+    await p2Tab.eval(`document.querySelector('#voting-deck [data-card="2"]').click()`);
+    await hostTab.waitFor(() =>
+      hostTab.eval(`document.querySelectorAll('#fighter-roster .participant-card.is-ready').length === 2`)
+    );
+
+    await hostTab.eval(`document.getElementById('reveal-btn').click()`);
+    const round3Snap = await readClashSnapshot(p2Tab);
+    assert.equal(round3Snap.intensity, 'counter');
+    assert.equal(round3Snap.label, 'Counter Hit!');
+
+    // Drop network in p2Tab during playback and confirm it still finishes locally into the scorecard
+    await p2Tab.send('Network.enable');
+    await p2Tab.send('Network.emulateNetworkConditions', {
+      offline: true,
+      latency: 0,
+      downloadThroughput: 0,
+      uploadThroughput: 0
+    });
+    await waitSettled(p2Tab);
+    await waitSettled(hostTab);
+  } finally {
+    await hostTab.close().catch(() => {});
+    await p1Tab.close().catch(() => {});
+    await p2Tab.close().catch(() => {});
+    await specTab.close().catch(() => {});
+  }
+});

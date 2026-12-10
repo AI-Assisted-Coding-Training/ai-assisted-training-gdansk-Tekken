@@ -554,3 +554,175 @@ test('1.2 evaluateRoundTransition gates on revealed transitions, votes: null, re
   assert.equal(lateJoinReset.triggerReset, true);
   assert.equal(lateJoinReset.resetCallout, 'REMATCH!');
 });
+
+test('1.1 getDeckPosition maps valid Fibonacci and T-shirt cards by deck order and ignores special or unknown values', () => {
+  assert.equal(core.getDeckPosition('fib', '0'), 0);
+  assert.equal(core.getDeckPosition('fib', '5'), 4);
+  assert.equal(core.getDeckPosition('fib', '8'), 5);
+  assert.equal(core.getDeckPosition('fib:dojo', '21'), 7);
+  assert.equal(core.getDeckPosition('fib', '?'), null);
+  assert.equal(core.getDeckPosition('fib', '☕'), null);
+  assert.equal(core.getDeckPosition('fib', '4'), null);
+  assert.equal(core.getDeckPosition('fib', '99'), null);
+
+  assert.equal(core.getDeckPosition('tshirt', 'XS'), 0);
+  assert.equal(core.getDeckPosition('tshirt', 'S'), 1);
+  assert.equal(core.getDeckPosition('tshirt', 'M'), 2);
+  assert.equal(core.getDeckPosition('tshirt:roof', 'XL'), 4);
+  assert.equal(core.getDeckPosition('tshirt', '?'), null);
+  assert.equal(core.getDeckPosition('tshirt', '☕'), null);
+  assert.equal(core.getDeckPosition('tshirt', 'XXL'), null);
+});
+
+test('1.1 planOutlierClash maps Fibonacci and T-shirt deck-position spreads to intensity tiers', () => {
+  const users = [
+    { id: 'u-low', name: '01|Alice', hasVoted: true },
+    { id: 'u-high', name: '02|Bob', hasVoted: true }
+  ];
+
+  // Fibonacci 5 vs 8 -> gap 1 -> Minor Skirmish
+  const fibMinor = core.planOutlierClash('fib:dojo', users, { 'u-low': '5', 'u-high': '8' });
+  assert.ok(fibMinor);
+  assert.equal(fibMinor.gap, 1);
+  assert.equal(fibMinor.tier, 'minor');
+  assert.equal(fibMinor.intensityLabel, 'Minor Skirmish');
+  assert.equal(fibMinor.left.champion.userId, 'u-low');
+  assert.equal(fibMinor.right.champion.userId, 'u-high');
+  assert.ok(fibMinor.durationMs <= 4000);
+
+  // Fibonacci 0 vs 2 -> gap 2 -> Counter Hit!
+  const fibCounter = core.planOutlierClash('fib', users, { 'u-low': '0', 'u-high': '2' });
+  assert.ok(fibCounter);
+  assert.equal(fibCounter.gap, 2);
+  assert.equal(fibCounter.tier, 'counter');
+  assert.equal(fibCounter.intensityLabel, 'Counter Hit!');
+  assert.ok(fibCounter.durationMs <= 4000);
+
+  // Fibonacci 1 vs 21 -> gap 6 -> Critical Gap!
+  const fibCritical = core.planOutlierClash('fib', users, { 'u-low': '1', 'u-high': '21' });
+  assert.ok(fibCritical);
+  assert.equal(fibCritical.gap, 6);
+  assert.equal(fibCritical.tier, 'critical');
+  assert.equal(fibCritical.intensityLabel, 'Critical Gap!');
+  assert.ok(fibCritical.durationMs <= 4000);
+
+  // T-shirt S vs M -> gap 1 -> Minor Skirmish
+  const tsMinor = core.planOutlierClash('tshirt:temple', users, { 'u-low': 'S', 'u-high': 'M' });
+  assert.ok(tsMinor);
+  assert.equal(tsMinor.gap, 1);
+  assert.equal(tsMinor.tier, 'minor');
+  assert.equal(tsMinor.intensityLabel, 'Minor Skirmish');
+
+  // T-shirt XS vs XL -> gap 4 -> Critical Gap!
+  const tsCritical = core.planOutlierClash('tshirt', users, { 'u-low': 'XS', 'u-high': 'XL' });
+  assert.ok(tsCritical);
+  assert.equal(tsCritical.gap, 4);
+  assert.equal(tsCritical.tier, 'critical');
+  assert.equal(tsCritical.intensityLabel, 'Critical Gap!');
+});
+
+test('1.1 planOutlierClash breaks ties by smallest userId, preserves duplicate display names, and is arrival-order invariant', () => {
+  const usersA = [
+    { id: 'u-b', name: '01|Alex', hasVoted: true },
+    { id: 'u-a', name: '02|Alex', hasVoted: true },
+    { id: 'u-d', name: '03|Sam', hasVoted: true },
+    { id: 'u-c', name: '04|Sam', hasVoted: true }
+  ];
+  const votesA = { 'u-b': '1', 'u-d': '3', 'u-a': '1', 'u-c': '3' };
+
+  const usersB = usersA.slice().reverse();
+  const votesB = { 'u-c': '3', 'u-a': '1', 'u-d': '3', 'u-b': '1' };
+
+  const planA = core.planOutlierClash('fib', usersA, votesA);
+  const planB = core.planOutlierClash('fib', usersB, votesB);
+
+  assert.deepEqual(JSON.parse(JSON.stringify(planA)), JSON.parse(JSON.stringify(planB)));
+  assert.equal(planA.gap, 2);
+  assert.equal(planA.tier, 'counter');
+  assert.equal(planA.left.champion.userId, 'u-a');
+  assert.equal(planA.left.champion.displayName, 'Alex');
+  assert.deepEqual(JSON.parse(JSON.stringify(planA.left.allies)), [{ userId: 'u-b', displayName: 'Alex' }]);
+  assert.equal(planA.right.champion.userId, 'u-c');
+  assert.equal(planA.right.champion.displayName, 'Sam');
+  assert.deepEqual(JSON.parse(JSON.stringify(planA.right.allies)), [{ userId: 'u-d', displayName: 'Sam' }]);
+});
+
+test('1.1 planOutlierClash ignores special cards, excludes spectators even if present in votes, and skips no-clash cases', () => {
+  const users = [
+    { id: 'u-1', name: '01|Alice', hasVoted: true },
+    { id: 'u-2', name: '02|Bob', hasVoted: true },
+    { id: 'u-3', name: '03|Cara', hasVoted: true },
+    { id: 'u-sp', name: 'SP|Observer', hasVoted: true }
+  ];
+
+  // 1, ?, 5 plus a spectator voting 21 -> clash is 1 vs 5 (gap 3 -> Counter Hit!)
+  const filtered = core.planOutlierClash('fib', users, {
+    'u-1': '1',
+    'u-2': '?',
+    'u-3': '5',
+    'u-sp': '21'
+  });
+  assert.ok(filtered);
+  assert.equal(filtered.left.champion.userId, 'u-1');
+  assert.equal(filtered.right.champion.userId, 'u-3');
+  assert.equal(filtered.gap, 3);
+  assert.equal(filtered.tier, 'counter');
+
+  // All equal
+  assert.equal(core.planOutlierClash('fib', users, { 'u-1': '5', 'u-2': '5' }), null);
+  // Single numeric vote (+ special card)
+  assert.equal(core.planOutlierClash('fib', users, { 'u-1': '5', 'u-2': '?' }), null);
+  // Only ? and coffee
+  assert.equal(core.planOutlierClash('fib', users, { 'u-1': '?', 'u-2': '☕' }), null);
+  // Only spectator + one fighter
+  assert.equal(core.planOutlierClash('fib', users, { 'u-1': '1', 'u-sp': '21' }), null);
+});
+
+test('1.2 planOutlierClash handles 50-connection room deterministically and caps playback within 4000ms', () => {
+  const users = [];
+  const votes = {};
+  const fibCards = ['0', '1', '2', '3', '5', '8', '13', '21'];
+
+  for (let i = 1; i <= 50; i += 1) {
+    const padded = String(i).padStart(2, '0');
+    const id = `user-${padded}`;
+    const isSpectator = i > 45;
+    const code = isSpectator ? 'SP' : `0${((i - 1) % 7) + 1}`;
+    users.push({ id, name: `${code}|Player ${padded}`, hasVoted: !isSpectator });
+    if (!isSpectator) {
+      votes[id] = fibCards[(i - 1) % fibCards.length];
+    } else {
+      votes[id] = '21';
+    }
+  }
+
+  const plan = core.planOutlierClash('fib:dojo', users, votes);
+  const reversedPlan = core.planOutlierClash('fib:dojo', users.slice().reverse(), votes);
+
+  assert.ok(plan);
+  assert.deepEqual(JSON.parse(JSON.stringify(plan)), JSON.parse(JSON.stringify(reversedPlan)));
+  assert.equal(plan.left.champion.userId, 'user-01');
+  assert.equal(plan.left.estimate, '0');
+  // Fighters at indices 1,9,17,25,33,41 voted '0' -> 1 champion + 5 allies
+  assert.equal(plan.left.allies.length, 5);
+  assert.equal(plan.right.champion.userId, 'user-08');
+  assert.equal(plan.right.estimate, '21');
+  // Fighters at indices 8,16,24,32,40 voted '21' -> 1 champion + 4 allies (spectators 46..50 excluded)
+  assert.equal(plan.right.allies.length, 4);
+  assert.equal(plan.tier, 'critical');
+  assert.ok(plan.durationMs > 0 && plan.durationMs <= 4000);
+});
+
+test('2.1 clash stage and settled corner DOM hooks and CSS animations exist with zero external assets', () => {
+  assert.match(htmlSource, /id="clash-stage"/);
+  assert.match(htmlSource, /id="clash-left-corner"/);
+  assert.match(htmlSource, /id="clash-right-corner"/);
+  assert.match(htmlSource, /id="clash-signature-banner"/);
+  assert.match(htmlSource, /id="clash-ko-callout"/);
+  assert.match(htmlSource, /id="clash-settled-corners"/);
+  assert.match(htmlSource, /@keyframes clash-screen-shake/);
+  assert.match(htmlSource, /@keyframes clash-ko-zoom/);
+  assert.match(htmlSource, /@keyframes clash-idle-stance/);
+  assert.doesNotMatch(htmlSource, /<script[^>]+src=/i);
+  assert.doesNotMatch(htmlSource, /<link[^>]+href=/i);
+});
