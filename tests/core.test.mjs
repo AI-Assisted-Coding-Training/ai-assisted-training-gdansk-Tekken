@@ -46,6 +46,7 @@ test('1.1 single-file HTML has no external assets or frameworks and defines all 
     assert.ok(fighter.move.length > 0);
     assert.ok(fighter.bio.length > 0);
     assert.ok(fighter.palette.primary && fighter.palette.secondary && fighter.palette.accent);
+    assert.match(fighter.image, /^data:image\/webp;base64,[A-Za-z0-9+/=]+$/);
     assert.match(fighter.svg, /^<svg[\s\S]*<\/svg>$/);
   }
   assert.match(core.SPECTATOR_SVG, /^<svg[\s\S]*<\/svg>$/);
