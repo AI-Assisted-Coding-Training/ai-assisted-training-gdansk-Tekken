@@ -1232,6 +1232,30 @@
       z-index: 2;
     }
 
+    .clash-header-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.6rem;
+      flex-wrap: wrap;
+    }
+
+    .clash-skip-btn {
+      min-block-size: 2.5rem;
+      padding-block: 0.45rem;
+      padding-inline: 1rem;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      background: linear-gradient(135deg, var(--accent-gold), var(--accent-amber));
+      color: oklch(0.16 0.02 260);
+      border: 2px solid oklch(0.95 0.05 90);
+      box-shadow: 0 0 0 2px color-mix(in oklch, var(--accent-gold) 30%, transparent);
+    }
+
+    .clash-skip-btn:hover:not(:disabled) {
+      filter: brightness(1.08);
+    }
+
     .clash-callout-group {
       display: flex;
       flex-direction: column;
@@ -1561,6 +1585,89 @@
       transform: scaleX(-1);
     }
 
+    /* === Post-Clash Debate Prompt, Timer & Replay === */
+    .debate-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+      padding-block: 0.75rem;
+      padding-inline: 1rem;
+      border-radius: var(--radius-md);
+      background: color-mix(in oklch, var(--accent-amber) 14%, var(--bg-base));
+      border: 2px solid color-mix(in oklch, var(--accent-gold) 62%, transparent);
+    }
+
+    .debate-prompt-group {
+      display: flex;
+      align-items: center;
+      gap: 0.85rem;
+      flex-wrap: wrap;
+    }
+
+    .debate-prompt {
+      font-family: var(--font-display);
+      font-size: clamp(1rem, 0.9rem + 0.6vw, 1.3rem);
+      letter-spacing: 0.08em;
+      color: var(--accent-gold);
+      text-transform: uppercase;
+    }
+
+    .debate-timer {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding-block: 0.3rem;
+      padding-inline: 0.7rem;
+      border-radius: 999px;
+      background: color-mix(in oklch, var(--bg-panel) 88%, transparent);
+      border: 1.5px solid color-mix(in oklch, var(--accent-cyan) 55%, transparent);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .debate-timer-label {
+      font-size: 0.75rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    .debate-timer-value {
+      font-family: var(--font-display);
+      font-size: 1.05rem;
+      color: var(--accent-cyan);
+    }
+
+    .debate-timer[data-status="expired"] {
+      background: color-mix(in oklch, var(--accent-crimson) 24%, var(--bg-base));
+      border-color: var(--accent-crimson);
+    }
+
+    .debate-timer[data-status="expired"] .debate-timer-label,
+    .debate-timer[data-status="expired"] .debate-timer-value {
+      color: oklch(0.97 0.04 25);
+    }
+
+    .debate-replay-btn {
+      min-block-size: 2.35rem;
+      padding-block: 0.4rem;
+      padding-inline: 0.95rem;
+      font-weight: 700;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .settled-corner-avatar,
+      .clash-stage,
+      .clash-stage *,
+      .clash-signature-banner,
+      .clash-ko-callout {
+        animation: none !important;
+        transition: none !important;
+      }
+    }
+
     @keyframes clash-lunge-left {
       0% { transform: translateX(0); }
       40% { transform: translateX(1.25rem) scale(1.04); }
@@ -1752,7 +1859,10 @@
               <h2 id="clash-intensity-label" class="clash-intensity-label"></h2>
               <p id="clash-intensity-subtitle" class="clash-intensity-subtitle"></p>
             </div>
-            <span id="clash-gap-badge" class="badge"></span>
+            <div class="clash-header-actions">
+              <span id="clash-gap-badge" class="badge"></span>
+              <button type="button" id="skip-fight-btn" class="btn clash-skip-btn">Skip Fight</button>
+            </div>
           </div>
           <div id="clash-signature-banner" class="clash-signature-banner hidden"></div>
           <div class="clash-ring">
@@ -1773,6 +1883,16 @@
               <span class="stat-pill">Average <strong id="stat-average"></strong></span>
               <span class="stat-pill">Median <strong id="stat-median"></strong></span>
             </div>
+          </div>
+          <div id="debate-bar" class="debate-bar hidden" aria-label="Post-clash debate controls">
+            <div class="debate-prompt-group">
+              <span id="debate-prompt" class="debate-prompt">DEFEND YOUR ESTIMATE!</span>
+              <div id="debate-timer" class="debate-timer" role="timer" aria-live="off" data-status="idle">
+                <span id="debate-timer-label" class="debate-timer-label">Debate</span>
+                <strong id="debate-timer-value" class="debate-timer-value">60s</strong>
+              </div>
+            </div>
+            <button type="button" id="replay-fight-btn" class="btn btn-secondary debate-replay-btn hidden">Replay</button>
           </div>
           <div id="clash-settled-corners" class="clash-settled-corners hidden" aria-label="Clash corner fighters holding idle stances"></div>
           <div id="scorecard-list" class="scorecard-grid"></div>
@@ -2539,6 +2659,94 @@
         return Boolean(isHost && connected && roomState && !roomState.revealed && hasAnyVotes(roomState));
       }
 
+      const DEBATE_DURATION_SECONDS = 60;
+
+      function createRevealSnapshot(deckInput, users, votes) {
+        const parsed = parseDeckStage(deckInput);
+        const frozenUsers = Object.freeze(
+          (Array.isArray(users) ? users : []).map(function (u) {
+            return Object.freeze({
+              id: u && u.id ? String(u.id) : '',
+              name: u && typeof u.name === 'string' ? u.name : '',
+              hasVoted: Boolean(u && u.hasVoted)
+            });
+          })
+        );
+        const frozenVotesObj = {};
+        if (votes && typeof votes === 'object') {
+          Object.keys(votes).forEach(function (userId) {
+            frozenVotesObj[String(userId)] = String(votes[userId]);
+          });
+        }
+        const frozenVotes = Object.freeze(frozenVotesObj);
+        const plan = planOutlierClash(deckInput, frozenUsers, frozenVotes);
+        const summary = computeScorecardSummary(parsed.deck, frozenUsers, frozenVotes);
+        return Object.freeze({
+          deck: parsed.deck,
+          deckInput: deckInput,
+          users: frozenUsers,
+          votes: frozenVotes,
+          plan: plan,
+          summary: summary,
+          isDisagreement: Boolean(plan)
+        });
+      }
+
+      function resolveRevealPresentation(snapshot, prefersReducedMotion) {
+        if (!snapshot || !snapshot.isDisagreement) {
+          return 'scorecard-only';
+        }
+        if (prefersReducedMotion) {
+          return 'immediate-scorecard';
+        }
+        return 'play-clash';
+      }
+
+      function shouldStartDebateTimer(snapshot, debateState) {
+        if (!snapshot || !snapshot.isDisagreement) {
+          return false;
+        }
+        return !debateState || debateState.status === 'idle';
+      }
+
+      function createDebateTimerState(nowMs, durationSeconds) {
+        const duration = typeof durationSeconds === 'number' && durationSeconds > 0
+          ? Math.floor(durationSeconds)
+          : DEBATE_DURATION_SECONDS;
+        const start = typeof nowMs === 'number' ? nowMs : Date.now();
+        return {
+          status: 'running',
+          durationSeconds: duration,
+          remainingSeconds: duration,
+          startedAt: start,
+          endsAt: start + duration * 1000
+        };
+      }
+
+      function tickDebateTimer(debateState, nowMs) {
+        if (!debateState || debateState.status !== 'running') {
+          return debateState;
+        }
+        const now = typeof nowMs === 'number' ? nowMs : Date.now();
+        const remaining = Math.max(0, Math.ceil((debateState.endsAt - now) / 1000));
+        if (remaining <= 0) {
+          return {
+            status: 'expired',
+            durationSeconds: debateState.durationSeconds,
+            remainingSeconds: 0,
+            startedAt: debateState.startedAt,
+            endsAt: debateState.endsAt
+          };
+        }
+        return {
+          status: 'running',
+          durationSeconds: debateState.durationSeconds,
+          remainingSeconds: remaining,
+          startedAt: debateState.startedAt,
+          endsAt: debateState.endsAt
+        };
+      }
+
       const PlanningBattleCore = {
         WS_ENDPOINT: WS_ENDPOINT,
         MAX_DISPLAY_NAME_LENGTH: MAX_DISPLAY_NAME_LENGTH,
@@ -2571,6 +2779,12 @@
         hashClashSeed: hashClashSeed,
         planOutlierClash: planOutlierClash,
         CLASH_TIERS: CLASH_TIERS,
+        DEBATE_DURATION_SECONDS: DEBATE_DURATION_SECONDS,
+        createRevealSnapshot: createRevealSnapshot,
+        resolveRevealPresentation: resolveRevealPresentation,
+        shouldStartDebateTimer: shouldStartDebateTimer,
+        createDebateTimerState: createDebateTimerState,
+        tickDebateTimer: tickDebateTimer,
         formatStatistic: formatStatistic,
         computeScorecardSummary: computeScorecardSummary,
         hasAnyVotes: hasAnyVotes,
@@ -2609,10 +2823,21 @@
         activeResetCallout: null,
         resetCalloutTimer: null,
         lastRevealed: null,
+        prefersReducedMotion: false,
         clash: {
           phase: 'idle',
+          snapshot: null,
           plan: null,
-          timers: []
+          timers: [],
+          runId: 0
+        },
+        debate: {
+          status: 'idle',
+          durationSeconds: DEBATE_DURATION_SECONDS,
+          remainingSeconds: DEBATE_DURATION_SECONDS,
+          startedAt: null,
+          endsAt: null,
+          intervalId: null
         },
         socket: null
       };
@@ -2673,6 +2898,13 @@
         clashRightCorner: document.getElementById('clash-right-corner'),
         clashKoCallout: document.getElementById('clash-ko-callout'),
         clashSettledCorners: document.getElementById('clash-settled-corners'),
+        skipFightBtn: document.getElementById('skip-fight-btn'),
+        debateBar: document.getElementById('debate-bar'),
+        debatePrompt: document.getElementById('debate-prompt'),
+        debateTimer: document.getElementById('debate-timer'),
+        debateTimerLabel: document.getElementById('debate-timer-label'),
+        debateTimerValue: document.getElementById('debate-timer-value'),
+        replayFightBtn: document.getElementById('replay-fight-btn'),
         votingDeckSection: document.getElementById('voting-deck-section'),
         votingStatusNote: document.getElementById('voting-status-note'),
         votingDeck: document.getElementById('voting-deck'),
@@ -2971,6 +3203,80 @@
         el.roundFeedbackRegion.classList.toggle('hidden', !hasAnyFeedback);
       }
 
+      function clearDebateTimer() {
+        if (state.debate.intervalId !== null) {
+          clearInterval(state.debate.intervalId);
+          state.debate.intervalId = null;
+        }
+      }
+
+      function cancelDebateTimer() {
+        clearDebateTimer();
+        state.debate.status = 'idle';
+        state.debate.durationSeconds = DEBATE_DURATION_SECONDS;
+        state.debate.remainingSeconds = DEBATE_DURATION_SECONDS;
+        state.debate.startedAt = null;
+        state.debate.endsAt = null;
+        el.debateBar.classList.add('hidden');
+        el.debateTimer.dataset.status = 'idle';
+        el.debateTimerLabel.textContent = 'Debate';
+        el.debateTimerValue.textContent = DEBATE_DURATION_SECONDS + 's';
+        el.replayFightBtn.classList.add('hidden');
+      }
+
+      function renderDebateBar(isRevealed) {
+        const snapshot = state.clash.snapshot;
+        const showDebate = Boolean(
+          isRevealed &&
+          state.clash.phase === 'settled' &&
+          snapshot &&
+          snapshot.isDisagreement &&
+          snapshot.plan
+        );
+
+        if (!showDebate) {
+          el.debateBar.classList.add('hidden');
+          el.replayFightBtn.classList.add('hidden');
+          return;
+        }
+
+        el.debateBar.classList.remove('hidden');
+        el.debatePrompt.textContent = 'DEFEND YOUR ESTIMATE!';
+        el.replayFightBtn.classList.remove('hidden');
+        el.debateTimer.dataset.status = state.debate.status;
+        if (state.debate.status === 'expired') {
+          el.debateTimerLabel.textContent = "TIME'S UP!";
+          el.debateTimerValue.textContent = '0s';
+        } else {
+          el.debateTimerLabel.textContent = 'Debate';
+          el.debateTimerValue.textContent = state.debate.remainingSeconds + 's';
+        }
+      }
+
+      function startDebateTimerIfNeeded() {
+        if (!shouldStartDebateTimer(state.clash.snapshot, state.debate)) {
+          return;
+        }
+        clearDebateTimer();
+        const nextState = createDebateTimerState(Date.now(), DEBATE_DURATION_SECONDS);
+        state.debate.status = nextState.status;
+        state.debate.durationSeconds = nextState.durationSeconds;
+        state.debate.remainingSeconds = nextState.remainingSeconds;
+        state.debate.startedAt = nextState.startedAt;
+        state.debate.endsAt = nextState.endsAt;
+
+        state.debate.intervalId = setInterval(function () {
+          const ticked = tickDebateTimer(state.debate, Date.now());
+          state.debate.status = ticked.status;
+          state.debate.remainingSeconds = ticked.remainingSeconds;
+          if (state.debate.status === 'expired') {
+            clearDebateTimer();
+          }
+          const isRevealed = Boolean(state.roomState && state.roomState.revealed && state.roomState.votes !== null);
+          renderDebateBar(isRevealed);
+        }, 1000);
+      }
+
       function clearClashTimers() {
         state.clash.timers.forEach(function (timerId) {
           clearTimeout(timerId);
@@ -2986,7 +3292,9 @@
 
       function cancelClash() {
         clearClashTimers();
+        state.clash.runId += 1;
         state.clash.phase = 'idle';
+        state.clash.snapshot = null;
         state.clash.plan = null;
         el.clashStage.classList.add('hidden');
         delete el.clashStage.dataset.intensity;
@@ -3000,6 +3308,7 @@
         el.clashRightCorner.innerHTML = '';
         el.clashSettledCorners.classList.add('hidden');
         el.clashSettledCorners.innerHTML = '';
+        cancelDebateTimer();
       }
 
       function buildFighterAvatarNode(fighter, className) {
@@ -3135,8 +3444,50 @@
         });
       }
 
+      function settleClashFromSnapshot() {
+        clearClashTimers();
+        state.clash.runId += 1;
+        state.clash.phase = 'settled';
+        el.clashStage.classList.add('hidden');
+        startDebateTimerIfNeeded();
+        renderRoom();
+      }
+
+      function skipClash() {
+        if (state.clash.phase !== 'playing') {
+          return;
+        }
+        settleClashFromSnapshot();
+      }
+
+      function replayClash() {
+        if (!state.clash.snapshot || !state.clash.snapshot.plan) {
+          return;
+        }
+        startClash(state.clash.snapshot.plan);
+        renderRoom();
+      }
+
+      let reducedMotionQuery = null;
+
+      function isReducedMotionActive() {
+        if (reducedMotionQuery) {
+          state.prefersReducedMotion = Boolean(reducedMotionQuery.matches);
+        }
+        return state.prefersReducedMotion;
+      }
+
+      function handleReducedMotionChange(matches) {
+        state.prefersReducedMotion = Boolean(matches);
+        if (state.prefersReducedMotion && state.clash.phase === 'playing') {
+          settleClashFromSnapshot();
+        }
+      }
+
       function startClash(plan) {
-        cancelClash();
+        clearClashTimers();
+        state.clash.runId += 1;
+        const runId = state.clash.runId;
         state.clash.phase = 'playing';
         state.clash.plan = plan;
 
@@ -3156,7 +3507,7 @@
 
         if (plan.tier === 'critical' && typeof plan.beats.banner === 'number') {
           scheduleClashStep(function () {
-            if (state.clash.phase !== 'playing' || state.clash.plan !== plan) {
+            if (state.clash.phase !== 'playing' || state.clash.runId !== runId) {
               return;
             }
             el.clashStage.dataset.beat = 'banner';
@@ -3166,7 +3517,7 @@
         }
 
         scheduleClashStep(function () {
-          if (state.clash.phase !== 'playing' || state.clash.plan !== plan) {
+          if (state.clash.phase !== 'playing' || state.clash.runId !== runId) {
             return;
           }
           el.clashStage.dataset.beat = 'strike';
@@ -3176,20 +3527,17 @@
         }, plan.beats.strike);
 
         scheduleClashStep(function () {
-          if (state.clash.phase !== 'playing' || state.clash.plan !== plan) {
+          if (state.clash.phase !== 'playing' || state.clash.runId !== runId) {
             return;
           }
           el.clashStage.dataset.beat = 'finish';
         }, plan.beats.finish);
 
         scheduleClashStep(function () {
-          if (state.clash.phase !== 'playing' || state.clash.plan !== plan) {
+          if (state.clash.phase !== 'playing' || state.clash.runId !== runId) {
             return;
           }
-          clearClashTimers();
-          state.clash.phase = 'settled';
-          el.clashStage.classList.add('hidden');
-          renderRoom();
+          settleClashFromSnapshot();
         }, plan.durationMs);
       }
 
@@ -3279,9 +3627,12 @@
           el.scorecardPanel.classList.add('hidden');
           el.scorecardStats.classList.add('hidden');
           el.clashSettledCorners.classList.add('hidden');
+          renderDebateBar(false);
         } else if (isRevealed) {
           el.clashStage.classList.add('hidden');
-          const summary = computeScorecardSummary(parsed.deck, roomState.users, roomState.votes);
+          const summary = (state.clash.snapshot && state.clash.snapshot.deckInput === roomState.deck)
+            ? state.clash.snapshot.summary
+            : computeScorecardSummary(parsed.deck, roomState.users, roomState.votes);
           el.scorecardPanel.classList.remove('hidden');
 
           if (state.clash.phase === 'settled' && state.clash.plan) {
@@ -3291,6 +3642,7 @@
             el.clashSettledCorners.classList.add('hidden');
             el.clashSettledCorners.innerHTML = '';
           }
+          renderDebateBar(true);
 
           if (summary.showStats) {
             el.statAverage.textContent = summary.average;
@@ -3347,6 +3699,7 @@
           el.clashSettledCorners.classList.add('hidden');
           el.scorecardPanel.classList.add('hidden');
           el.scorecardStats.classList.add('hidden');
+          renderDebateBar(false);
         }
 
         const users = Array.isArray(roomState.users) ? roomState.users : [];
@@ -3596,11 +3949,18 @@
             if (!nextRevealed) {
               cancelClash();
             } else if (prevRevealed === false && nextRevealed === true) {
-              const plan = planOutlierClash(msg.deck, msg.users, msg.votes);
-              if (plan) {
-                startClash(plan);
+              cancelClash();
+              const snapshot = createRevealSnapshot(msg.deck, msg.users, msg.votes);
+              state.clash.snapshot = snapshot;
+              state.clash.plan = snapshot.plan;
+              const presentation = resolveRevealPresentation(snapshot, isReducedMotionActive());
+              if (presentation === 'play-clash' && snapshot.plan) {
+                startClash(snapshot.plan);
+              } else if (presentation === 'immediate-scorecard' && snapshot.plan) {
+                state.clash.phase = 'settled';
+                startDebateTimerIfNeeded();
               } else {
-                cancelClash();
+                state.clash.phase = 'idle';
               }
             }
 
@@ -3779,6 +4139,27 @@
         el.resetBtn.addEventListener('click', function () {
           sendReset();
         });
+
+        el.skipFightBtn.addEventListener('click', function () {
+          skipClash();
+        });
+
+        el.replayFightBtn.addEventListener('click', function () {
+          replayClash();
+        });
+
+        if (typeof global.matchMedia === 'function') {
+          reducedMotionQuery = global.matchMedia('(prefers-reduced-motion: reduce)');
+          state.prefersReducedMotion = Boolean(reducedMotionQuery.matches);
+          const onReducedMotionChange = function (event) {
+            handleReducedMotionChange(event.matches);
+          };
+          if (typeof reducedMotionQuery.addEventListener === 'function') {
+            reducedMotionQuery.addEventListener('change', onReducedMotionChange);
+          } else if (typeof reducedMotionQuery.addListener === 'function') {
+            reducedMotionQuery.addListener(onReducedMotionChange);
+          }
+        }
 
         el.reconnectBtn.addEventListener('click', function () {
           if (!state.lastSession) {
