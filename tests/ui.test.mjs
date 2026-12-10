@@ -1077,3 +1077,314 @@ test('5.1 live backend 4-tab E2E: private voting, READY stance, reveal outliers 
     await specTab.close().catch(() => {});
   }
 });
+
+test('2.2 consensus PERFECT!, NO CONTEST, special card reactions, Reset callouts, combo progression, browser-local independence, and late-joiner silence', async () => {
+  const tabA = await openTab(chrome.debugPort);
+  const tabB = await openTab(chrome.debugPort);
+  try {
+    await tabA.navigate(`${baseUrl}?room=combo-6001`, MOCK_WS_INIT_SCRIPT);
+    await tabB.navigate(`${baseUrl}?room=combo-6001`, MOCK_WS_INIT_SCRIPT);
+
+    const flowA = await tabA.eval(`(() => {
+      document.getElementById('display-name-input').value = 'HostA';
+      document.getElementById('entry-form').dispatchEvent(new Event('submit', { cancelable: true }));
+      const ws = window.__mockSockets[0];
+      ws.emitMessage({ type: 'welcome', userId: 'u-1' });
+
+      const readUi = () => ({
+        feedbackHidden: document.getElementById('round-feedback-region').classList.contains('hidden'),
+        calloutHidden: document.getElementById('round-callout-banner').classList.contains('hidden'),
+        calloutText: document.getElementById('round-callout-banner').textContent,
+        calloutVariant: document.getElementById('round-callout-banner').dataset.variant || null,
+        reactions: [...document.querySelectorAll('#special-reactions-bar .reaction-pill')].map((n) => n.textContent),
+        comboHidden: document.getElementById('combo-meter-badge').classList.contains('hidden'),
+        comboText: document.getElementById('combo-meter-badge').textContent,
+        comboData: document.getElementById('combo-meter-badge').dataset.combo || null
+      });
+
+      const baseUsers = [
+        { id: 'u-1', name: '01|HostA', hasVoted: true },
+        { id: 'u-2', name: '02|Bob', hasVoted: true },
+        { id: 'u-3', name: '03|Cara', hasVoted: true },
+        { id: 'u-4', name: '04|Dan', hasVoted: true }
+      ];
+
+      // Pre-reveal with ? and coffee votes cast -> nothing shown
+      ws.emitMessage({ type: 'state', hostId: 'u-1', revealed: false, deck: 'fib:dojo', users: baseUsers, votes: null });
+      const preReveal = readUi();
+
+      // Round 1: consensus 5 & 5 + ? + ☕ -> PERFECT! + both reactions; combo=1 (hidden)
+      const round1State = {
+        type: 'state',
+        hostId: 'u-1',
+        revealed: true,
+        deck: 'fib:dojo',
+        users: baseUsers,
+        votes: { 'u-1': '5', 'u-2': ' 5 ', 'u-3': '?', 'u-4': '☕' }
+      };
+      ws.emitMessage(round1State);
+      const afterRound1 = readUi();
+
+      // Repeated identical revealed snapshot -> no double-count
+      ws.emitMessage(round1State);
+      const afterDuplicate = readUi();
+
+      // Immediate Reset after consensus -> clears PERFECT! & reactions, shows GET READY FOR THE NEXT STORY!
+      ws.emitMessage({
+        type: 'state',
+        hostId: 'u-1',
+        revealed: false,
+        deck: 'fib:dojo',
+        users: baseUsers.map((u) => ({ ...u, hasVoted: false })),
+        votes: null
+      });
+      const afterResetConsensus = readUi();
+
+      // Round 2: consensus on T-shirt -> PERFECT!, combo reaches 2x
+      ws.emitMessage({
+        type: 'state',
+        hostId: 'u-1',
+        revealed: true,
+        deck: 'tshirt:roof',
+        users: baseUsers,
+        votes: { 'u-1': 'M', 'u-2': 'M' }
+      });
+      const afterRound2 = readUi();
+
+      ws.emitMessage({ type: 'state', hostId: 'u-1', revealed: false, deck: 'tshirt:roof', users: baseUsers, votes: null });
+
+      // Round 3: 1-step spread (5 vs 8 on fib) -> disagreement, combo reaches 3x
+      ws.emitMessage({
+        type: 'state',
+        hostId: 'u-1',
+        revealed: true,
+        deck: 'fib:temple',
+        users: baseUsers,
+        votes: { 'u-1': '5', 'u-2': '8', 'u-3': '?' }
+      });
+      const afterRound3 = readUi();
+
+      // Promoted Host (u-2) resets disagreement round -> REMATCH!
+      ws.emitMessage({
+        type: 'state',
+        hostId: 'u-2',
+        revealed: false,
+        deck: 'fib:temple',
+        users: baseUsers.slice(1).map((u) => ({ ...u, hasVoted: false })),
+        votes: null
+      });
+      const afterResetDisagreement = readUi();
+
+      // Round 4: 2-step spread (3 vs 8 on fib) -> combo resets to 0 (hidden)
+      ws.emitMessage({
+        type: 'state',
+        hostId: 'u-2',
+        revealed: true,
+        deck: 'fib:dojo',
+        users: baseUsers,
+        votes: { 'u-1': '3', 'u-2': '8' }
+      });
+      const afterRound4ResetCombo = readUi();
+
+      ws.emitMessage({ type: 'state', hostId: 'u-2', revealed: false, deck: 'fib:dojo', users: baseUsers, votes: null });
+
+      // Round 5: single estimate -> NO CONTEST
+      ws.emitMessage({
+        type: 'state',
+        hostId: 'u-2',
+        revealed: true,
+        deck: 'fib:dojo',
+        users: baseUsers,
+        votes: { 'u-1': '8' }
+      });
+      const afterNoContest = readUi();
+
+      return {
+        preReveal,
+        afterRound1,
+        afterDuplicate,
+        afterResetConsensus,
+        afterRound2,
+        afterRound3,
+        afterResetDisagreement,
+        afterRound4ResetCombo,
+        afterNoContest,
+        sentMessages: ws.sent
+      };
+    })()`);
+
+    assert.equal(flowA.preReveal.feedbackHidden, true);
+    assert.equal(flowA.preReveal.comboHidden, true);
+
+    assert.equal(flowA.afterRound1.calloutText, 'PERFECT!');
+    assert.equal(flowA.afterRound1.calloutVariant, 'perfect');
+    assert.deepEqual(flowA.afterRound1.reactions, [
+      'FOG OF WAR — NEEDS CLARIFICATION',
+      'STAGE PAUSE — COFFEE BREAK'
+    ]);
+    assert.equal(flowA.afterRound1.comboHidden, true);
+    assert.equal(flowA.afterDuplicate.comboHidden, true);
+
+    assert.equal(flowA.afterResetConsensus.calloutText, 'GET READY FOR THE NEXT STORY!');
+    assert.equal(flowA.afterResetConsensus.calloutVariant, 'next-story');
+    assert.deepEqual(flowA.afterResetConsensus.reactions, []);
+
+    assert.equal(flowA.afterRound2.calloutText, 'PERFECT!');
+    assert.equal(flowA.afterRound2.comboHidden, false);
+    assert.equal(flowA.afterRound2.comboData, '2x');
+
+    assert.equal(flowA.afterRound3.calloutHidden, true);
+    assert.deepEqual(flowA.afterRound3.reactions, ['FOG OF WAR — NEEDS CLARIFICATION']);
+    assert.equal(flowA.afterRound3.comboData, '3x');
+
+    assert.equal(flowA.afterResetDisagreement.calloutText, 'REMATCH!');
+    assert.equal(flowA.afterResetDisagreement.calloutVariant, 'rematch');
+    assert.deepEqual(flowA.afterResetDisagreement.reactions, []);
+
+    assert.equal(flowA.afterRound4ResetCombo.comboHidden, true);
+
+    assert.equal(flowA.afterNoContest.calloutText, 'NO CONTEST');
+    assert.equal(flowA.afterNoContest.calloutVariant, 'no-contest');
+
+    // No combo data ever sent to backend
+    assert.equal(flowA.sentMessages.length, 0);
+
+    // Tab B joins late during a revealed consensus round -> no celebration, independent combo (still hidden),
+    // then sees GET READY FOR THE NEXT STORY! when Host resets
+    const flowB = await tabB.eval(`(() => {
+      document.getElementById('display-name-input').value = 'LateB';
+      document.getElementById('entry-form').dispatchEvent(new Event('submit', { cancelable: true }));
+      const ws = window.__mockSockets[0];
+      ws.emitMessage({ type: 'welcome', userId: 'u-late' });
+
+      ws.emitMessage({
+        type: 'state',
+        hostId: 'u-1',
+        revealed: true,
+        deck: 'fib:dojo',
+        users: [
+          { id: 'u-1', name: '01|HostA', hasVoted: true },
+          { id: 'u-2', name: '02|Bob', hasVoted: true },
+          { id: 'u-late', name: '03|LateB', hasVoted: false }
+        ],
+        votes: { 'u-1': '5', 'u-2': '5' }
+      });
+      const onLateJoin = {
+        feedbackHidden: document.getElementById('round-feedback-region').classList.contains('hidden'),
+        calloutHidden: document.getElementById('round-callout-banner').classList.contains('hidden'),
+        comboHidden: document.getElementById('combo-meter-badge').classList.contains('hidden')
+      };
+
+      ws.emitMessage({
+        type: 'state',
+        hostId: 'u-1',
+        revealed: false,
+        deck: 'fib:dojo',
+        users: [
+          { id: 'u-1', name: '01|HostA', hasVoted: false },
+          { id: 'u-2', name: '02|Bob', hasVoted: false },
+          { id: 'u-late', name: '03|LateB', hasVoted: false }
+        ],
+        votes: null
+      });
+      const afterReset = {
+        calloutText: document.getElementById('round-callout-banner').textContent,
+        comboHidden: document.getElementById('combo-meter-badge').classList.contains('hidden')
+      };
+
+      return { onLateJoin, afterReset };
+    })()`);
+
+    assert.equal(flowB.onLateJoin.feedbackHidden, true);
+    assert.equal(flowB.onLateJoin.calloutHidden, true);
+    assert.equal(flowB.onLateJoin.comboHidden, true);
+    assert.equal(flowB.afterReset.calloutText, 'GET READY FOR THE NEXT STORY!');
+    assert.equal(flowB.afterReset.comboHidden, true);
+    assert.equal(tabA.consoleErrors.length, 0);
+    assert.equal(tabB.consoleErrors.length, 0);
+  } finally {
+    await tabA.close();
+    await tabB.close();
+  }
+});
+
+test('3.1 celebrations, callouts, combo badge, and special reactions render legibly across all 3 stages and both decks', async () => {
+  const page = await openTab(chrome.debugPort);
+  try {
+    await page.navigate(`${baseUrl}?room=stage-6002`, MOCK_WS_INIT_SCRIPT);
+
+    const results = await page.eval(`(() => {
+      document.getElementById('display-name-input').value = 'Tester';
+      document.getElementById('entry-form').dispatchEvent(new Event('submit', { cancelable: true }));
+      const ws = window.__mockSockets[0];
+      ws.emitMessage({ type: 'welcome', userId: 'u-1' });
+
+      const users = [
+        { id: 'u-1', name: '01|Tester', hasVoted: true },
+        { id: 'u-2', name: '02|Ally', hasVoted: true },
+        { id: 'u-3', name: '03|Spec', hasVoted: true },
+        { id: 'u-4', name: '04|Break', hasVoted: true }
+      ];
+
+      const combos = [
+        ['fib:dojo', 'dojo', '5', '5'],
+        ['fib:roof', 'roof', '8', '8'],
+        ['fib:temple', 'temple', '13', '13'],
+        ['tshirt:dojo', 'dojo', 'M', 'M'],
+        ['tshirt:roof', 'roof', 'L', 'L'],
+        ['tshirt:temple', 'temple', 'XL', 'XL']
+      ];
+
+      const checks = [];
+      for (const [deckStage, expectedStage, v1, v2] of combos) {
+        ws.emitMessage({ type: 'state', hostId: 'u-1', revealed: false, deck: deckStage, users, votes: null });
+        ws.emitMessage({
+          type: 'state',
+          hostId: 'u-1',
+          revealed: true,
+          deck: deckStage,
+          users,
+          votes: { 'u-1': v1, 'u-2': v2, 'u-3': '?', 'u-4': '☕' }
+        });
+
+        const banner = document.getElementById('round-callout-banner');
+        const bannerRect = banner.getBoundingClientRect();
+        const bannerStyle = getComputedStyle(banner);
+        const pills = [...document.querySelectorAll('#special-reactions-bar .reaction-pill')];
+
+        checks.push({
+          deckStage,
+          stageAttr: document.getElementById('room-view').getAttribute('data-stage'),
+          expectedStage,
+          callout: banner.textContent,
+          bannerVisible: bannerRect.width > 0 && bannerRect.height > 0 && bannerStyle.display !== 'none' && bannerStyle.visibility === 'visible',
+          bannerColorDiffersFromBg: bannerStyle.color !== bannerStyle.backgroundColor,
+          reactionTexts: pills.map((p) => p.textContent),
+          reactionsVisible: pills.every((p) => {
+            const r = p.getBoundingClientRect();
+            const s = getComputedStyle(p);
+            return r.width > 0 && r.height > 0 && s.display !== 'none' && s.visibility === 'visible';
+          })
+        });
+      }
+      return checks;
+    })()`);
+
+    assert.equal(results.length, 6);
+    for (const check of results) {
+      assert.equal(check.stageAttr, check.expectedStage);
+      assert.equal(check.callout, 'PERFECT!');
+      assert.equal(check.bannerVisible, true);
+      assert.equal(check.bannerColorDiffersFromBg, true);
+      assert.deepEqual(check.reactionTexts, [
+        'FOG OF WAR — NEEDS CLARIFICATION',
+        'STAGE PAUSE — COFFEE BREAK'
+      ]);
+      assert.equal(check.reactionsVisible, true);
+    }
+    assert.equal(page.consoleErrors.length, 0);
+  } finally {
+    await page.close();
+  }
+});
+
